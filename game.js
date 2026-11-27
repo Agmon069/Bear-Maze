@@ -56,6 +56,26 @@
     const gameOverScreen = $("gameOverScreen");
     const victoryScreen = $("victoryScreen");
 
+    // Cheat Menu Elements
+    const cheatBtn = $("cheatBtn");
+    const cheatAuthModal = $("cheatAuthModal");
+    const cheatAuthForm = $("cheatAuthForm");
+    const cheatPasswordInput = $("cheatPasswordInput");
+    const toggleCheatPassBtn = $("toggleCheatPassBtn");
+    const cheatAuthError = $("cheatAuthError");
+    const cancelCheatAuthBtn = $("cancelCheatAuthBtn");
+    const cheatMenuModal = $("cheatMenuModal");
+    const cheatGodMode = $("cheatGodMode");
+    const cheatInvisible = $("cheatInvisible");
+    const cheatFreezeBear = $("cheatFreezeBear");
+    const cheatSpeedBoost = $("cheatSpeedBoost");
+    const cheatFullMap = $("cheatFullMap");
+    const cheatGetAllKeysBtn = $("cheatGetAllKeysBtn");
+    const cheatTeleportExitBtn = $("cheatTeleportExitBtn");
+    const cheatInstantWinBtn = $("cheatInstantWinBtn");
+    const cheatResetBtn = $("cheatResetBtn");
+    const closeCheatMenuBtn = $("closeCheatMenuBtn");
+
     // Buttons
     const startGameBtn = $("startGameBtn");
     const restartBtn = $("restartBtn");
@@ -74,6 +94,39 @@
     const vicBestTime = $("vicBestTime");
 
     const BEST_TIME_KEY = "pinkyBearMazeBestTime";
+
+    // Session Cheat Password (regenerated randomly every page reload, never persisted)
+    function generateSessionCheatPassword() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let code = "";
+        if (window.crypto && window.crypto.getRandomValues) {
+            const arr = new Uint32Array(6);
+            window.crypto.getRandomValues(arr);
+            for (let i = 0; i < 6; i++) {
+                code += chars[arr[i] % chars.length];
+            }
+        } else {
+            for (let i = 0; i < 6; i++) {
+                code += chars[Math.floor(Math.random() * chars.length)];
+            }
+        }
+        return `BERRY-${code}`;
+    }
+
+    const SESSION_CHEAT_PASSWORD = generateSessionCheatPassword();
+    let cheatUnlocked = false;
+    const cheatState = {
+        godMode: false,
+        invisible: false,
+        freezeBear: false,
+        speedBoost: false,
+        fullMap: false
+    };
+
+    console.info(
+        "%c🔐 [Pinky Bear Maze] Sandi Cheat Sesi Ini (berubah tiap reload): " + SESSION_CHEAT_PASSWORD,
+        "color: #f472b6; font-weight: bold; font-size: 13px; background: #2b1920; padding: 4px 8px; border-radius: 6px;"
+    );
 
     // Direction Constants: 0: NORTH, 1: EAST, 2: SOUTH, 3: WEST
     const DIR_NORTH = 0;
@@ -1398,10 +1451,11 @@
             Mat4.rotateY(baseMat, baseMat, monster.curYaw);
 
             const isChasing = monster.state === "CHASE";
-            const walkSpeed = isChasing ? 11 : 6;
-            const legSwing = Math.sin(time * walkSpeed) * 0.42;
-            const bodyBob = Math.abs(Math.cos(time * walkSpeed)) * 0.11;
-            const headTilt = Math.sin(time * (walkSpeed * 0.5)) * 0.08;
+            const isFrozen = cheatState.freezeBear;
+            const walkSpeed = isChasing ? 8.5 : 4.5;
+            const legSwing = isFrozen ? 0 : Math.sin(time * walkSpeed) * 0.42;
+            const bodyBob = isFrozen ? 0 : Math.abs(Math.cos(time * walkSpeed)) * 0.11;
+            const headTilt = isFrozen ? 0 : Math.sin(time * (walkSpeed * 0.5)) * 0.08;
 
             const drawBox = (pos, size, rot = [0, 0, 0], tint = [1, 1, 1, 1], emissive = 0) => {
                 const m = Mat4.create();
@@ -1462,7 +1516,9 @@
             drawBox([0.37, 2.05, 0.45], [0.15, 0.10, 0.09], [0, 0, 0], blushPink, cheekGlow);
 
             // 8. Cuddly Bear Arms (Reaching out for a hug!)
-            const armRaise = isChasing ? -0.65 + Math.sin(time * 14) * 0.2 : -0.25 + legSwing * 0.4;
+            const armRaise = isFrozen
+                ? -0.25
+                : (isChasing ? -0.65 + Math.sin(time * 12) * 0.2 : -0.25 + legSwing * 0.4);
             drawBox([-0.68, 1.32, 0.22], [0.32, 0.32, 0.65], [armRaise, -0.15, -0.2], mainPink, 0.08);
             drawBox([-0.72, 1.35, 0.52], [0.22, 0.22, 0.14], [armRaise, -0.15, -0.2], creamPink, 0.2);
 
@@ -1477,7 +1533,7 @@
             drawBox([0.34, 0.14, 0.12 - Math.sin(legSwing) * 0.28], [0.40, 0.24, 0.52], [0, 0, 0], creamPink, 0.15);
 
             // 10. Cute Round Pom-Pom Bear Tail on the back
-            const tailWag = Math.sin(time * walkSpeed) * 0.12;
+            const tailWag = isFrozen ? 0 : Math.sin(time * walkSpeed) * 0.12;
             drawBox([tailWag, 0.88, -0.52], [0.30, 0.30, 0.28], [0, 0, 0], creamPink, 0.2);
         }
 
@@ -1772,13 +1828,22 @@
             this.stepCooldown = 0.8;
             this.currentPath = [];
             this.roarCooldown = 0;
+            this.lostSightTimer = 0;
+            this.hasLOS = false;
+            this.lastSeenR = this.r;
+            this.lastSeenC = this.c;
 
             this.isAnimating = false;
             this.animProgress = 1.0;
-            this.animDuration = 0.22;
+            this.animDuration = 0.32;
         }
 
         update(dt, player) {
+            if (cheatState.freezeBear) {
+                this.hasLOS = false;
+                return;
+            }
+
             if (this.roarCooldown > 0) this.roarCooldown -= dt;
 
             if (this.isAnimating) {
@@ -1807,9 +1872,11 @@
                 }
             }
 
+            const isInvisible = cheatState.invisible;
             const distTiles = Math.hypot(player.r - this.r, player.c - this.c);
-            const hasLOS = distTiles < 12 && this.maze.hasLineOfSight(this.r, this.c, player.r, player.c);
-            const canHear = distTiles < 6.0 && player.isMoving;
+            const hasLOS = !isInvisible && distTiles < 12 && this.maze.hasLineOfSight(this.r, this.c, player.r, player.c);
+            const canHear = !isInvisible && distTiles < 6.0 && player.isMoving;
+            this.hasLOS = hasLOS;
 
             switch (this.state) {
                 case "DORMANT":
@@ -1835,15 +1902,33 @@
                         this.triggerChase(player, distTiles);
                     } else if (this.currentPath.length === 0) {
                         this.state = "SEARCH";
-                        this.stateTimer = 4.0;
+                        this.stateTimer = 3.5;
                     }
                     break;
 
                 case "CHASE":
-                    this.currentPath = this.maze.findPath(this.r, this.c, player.r, player.c);
-                    if (!hasLOS && distTiles > 9) {
+                    if (isInvisible) {
                         this.state = "SEARCH";
-                        this.stateTimer = 4.0;
+                        this.stateTimer = 3.0;
+                        this.currentPath = [];
+                        this.lostSightTimer = 0;
+                        break;
+                    }
+
+                    if (hasLOS) {
+                        this.lostSightTimer = 0;
+                        this.lastSeenR = player.r;
+                        this.lastSeenC = player.c;
+                        this.currentPath = this.maze.findPath(this.r, this.c, player.r, player.c);
+                    } else {
+                        this.lostSightTimer += dt;
+                        this.currentPath = this.maze.findPath(this.r, this.c, this.lastSeenR, this.lastSeenC);
+                        if (this.lostSightTimer >= 3.0) {
+                            this.state = "SEARCH";
+                            this.stateTimer = 3.5;
+                            this.currentPath = [];
+                            this.lostSightTimer = 0;
+                        }
                     }
                     break;
 
@@ -1858,7 +1943,8 @@
             }
 
             this.stepCooldown -= dt;
-            const stepInterval = (this.state === "CHASE") ? 0.44 : 0.75;
+            // Slower, fairer bear movement speed
+            const stepInterval = (this.state === "CHASE") ? 0.65 : 1.05;
 
             if (this.state !== "DORMANT" && this.stepCooldown <= 0 && !this.isAnimating) {
                 this.stepCooldown = stepInterval;
@@ -1889,7 +1975,7 @@
 
                 this.isAnimating = true;
                 this.animProgress = 0;
-                this.animDuration = (this.state === "CHASE") ? 0.20 : 0.32;
+                this.animDuration = (this.state === "CHASE") ? 0.32 : 0.48;
 
                 const angleDiff = DIR_ANGLES[this.facing] - DIR_ANGLES[player.facing];
                 audio.playMonsterFootstep(distTiles, angleDiff);
@@ -1902,6 +1988,9 @@
                 this.roarCooldown = 6.0;
             }
             this.state = "CHASE";
+            this.lostSightTimer = 0;
+            this.lastSeenR = player.r;
+            this.lastSeenC = player.c;
         }
 
         pickRandomPatrolPoint() {
@@ -1924,8 +2013,9 @@
     // 8. PLAYER CONTROLLER
     // ==========================================
     class PlayerController {
-        constructor(maze) {
+        constructor(maze, isInputBlocked = null) {
             this.maze = maze;
+            this.isInputBlocked = isInputBlocked;
             this.r = 1;
             this.c = 1;
             this.facing = DIR_NORTH;
@@ -1944,6 +2034,7 @@
             this.animDuration = 0.16;
             this.isBump = false;
             this.isMoving = false;
+            this._touchBindings = [];
 
             this.revealSurroundings();
             this.initListeners();
@@ -1962,8 +2053,10 @@
         }
 
         initListeners() {
-            window.addEventListener("keydown", (e) => {
+            this._onKeyDown = (e) => {
                 if (e.repeat) return;
+                if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+                if (this.isInputBlocked && this.isInputBlocked()) return;
 
                 if (e.code === "KeyW" || e.code === "ArrowUp") {
                     this.tryStepForward();
@@ -1978,21 +2071,27 @@
                 if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
                     e.preventDefault();
                 }
-            });
+            };
+            window.addEventListener("keydown", this._onKeyDown);
 
             const bindTouchBtn = (id, action) => {
                 const btn = $(id);
                 if (!btn) return;
-                btn.addEventListener("touchstart", (e) => {
+                const onTouch = (e) => {
                     e.preventDefault();
+                    if (this.isInputBlocked && this.isInputBlocked()) return;
                     audio.playButtonClick();
                     action();
-                }, { passive: false });
-                btn.addEventListener("click", (e) => {
+                };
+                const onClick = (e) => {
                     e.preventDefault();
+                    if (this.isInputBlocked && this.isInputBlocked()) return;
                     audio.playButtonClick();
                     action();
-                });
+                };
+                btn.addEventListener("touchstart", onTouch, { passive: false });
+                btn.addEventListener("click", onClick);
+                this._touchBindings.push({ btn, onTouch, onClick });
             };
 
             bindTouchBtn("btnUp", () => this.tryStepForward());
@@ -2001,6 +2100,17 @@
             bindTouchBtn("btnDown", () => this.turnRelative(2));
             bindTouchBtn("btnTurnLeft", () => this.turnRelative(-1));
             bindTouchBtn("btnTurnRight", () => this.turnRelative(1));
+        }
+
+        destroy() {
+            if (this._onKeyDown) {
+                window.removeEventListener("keydown", this._onKeyDown);
+            }
+            this._touchBindings.forEach(({ btn, onTouch, onClick }) => {
+                btn.removeEventListener("touchstart", onTouch);
+                btn.removeEventListener("click", onClick);
+            });
+            this._touchBindings = [];
         }
 
         turnRelative(delta) {
@@ -2014,7 +2124,7 @@
             this.isAnimating = true;
             this.isBump = false;
             this.animProgress = 0;
-            this.animDuration = 0.14;
+            this.animDuration = cheatState.speedBoost ? 0.05 : 0.14;
             this.isMoving = false;
         }
 
@@ -2035,7 +2145,7 @@
                 this.isAnimating = true;
                 this.isBump = false;
                 this.animProgress = 0;
-                this.animDuration = 0.16;
+                this.animDuration = cheatState.speedBoost ? 0.06 : 0.16;
                 this.isMoving = true;
 
                 audio.playStepSound();
@@ -2043,7 +2153,7 @@
                 this.isAnimating = true;
                 this.isBump = true;
                 this.animProgress = 0;
-                this.animDuration = 0.12;
+                this.animDuration = cheatState.speedBoost ? 0.06 : 0.12;
                 this.isMoving = false;
                 audio.playBump();
             }
@@ -2113,6 +2223,7 @@
             this.toastTimer = null;
             this.heartbeatTimer = 0;
             this.currentBPM = 72;
+            this.isCheatModalOpen = false;
 
             this.bestTime = localStorage.getItem(BEST_TIME_KEY) || null;
             this.initEvents();
@@ -2121,17 +2232,32 @@
         }
 
         buildDungeon() {
+            if (this.player && this.player.destroy) {
+                this.player.destroy();
+            }
             this.maze = new DungeonMaze(21, 21, 3.6);
             this.renderer.buildMazeBuffers(this.maze);
             this.monster = new MonsterAI(this.maze);
-            this.player = new PlayerController(this.maze);
+            this.player = new PlayerController(this.maze, () => this.isCheatModalOpen || this.state !== "PLAYING");
             this.keysCollected = 0;
             this.updateKeysUI();
+            if (cheatState.fullMap) {
+                this.revealFullMaze();
+            }
 
             const distTiles = Math.hypot(this.player.r - this.monster.r, this.player.c - this.monster.c);
             this.updateMonsterStatus(distTiles);
             audio.updateAmbience(this.monster.state, distTiles);
             playerCoordsEl.textContent = `Labirin [Baris: ${this.player.r}, Kolom: ${this.player.c}]`;
+        }
+
+        revealFullMaze() {
+            if (!this.maze) return;
+            for (let r = 0; r < this.maze.rows; r++) {
+                for (let c = 0; c < this.maze.cols; c++) {
+                    this.maze.explored[r][c] = true;
+                }
+            }
         }
 
         startNewGame() {
@@ -2143,11 +2269,12 @@
             this.state = "PLAYING";
 
             this.hideAllModals();
+            this.closeCheatModals();
             this.showToast("🧸 Ayo Main Petak Umpet! Kumpulkan 3 Kunci Pelangi!");
 
             if (this.survivalInterval) clearInterval(this.survivalInterval);
             this.survivalInterval = setInterval(() => {
-                if (this.state === "PLAYING") {
+                if (this.state === "PLAYING" && !this.isCheatModalOpen) {
                     this.survivalSeconds++;
                     survivalTimerEl.textContent = this.formatTime(this.survivalSeconds);
                 }
@@ -2215,7 +2342,31 @@
                 alert("CARA BERMAIN PINKY BEAR MAZE:\n\n• W (atau Panah Atas) : Maju 1 petak ke depan\n• A (atau Panah Kiri) : Menoleh ke Kiri (90°)\n• D (atau Panah Kanan) : Menoleh ke Kanan (90°)\n• S (atau Panah Bawah) : Putar Balik ke Belakang (180°)\n• M : Buka / Tutup Peta Mini\n• F : Mode Layar Penuh (Fullscreen)\n• Kumpulkan 3 Kunci Pelangi lalu buka Pintu Kejutan sebelum tertangkap pelukan Berry si Beruang Pink!");
             });
 
+            this.initCheatEvents();
+
             window.addEventListener("keydown", (e) => {
+                if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
+                    if (e.code === "Escape" && this.isCheatModalOpen) {
+                        this.closeCheatModals();
+                    }
+                    return;
+                }
+
+                if (e.code === "Escape" && this.isCheatModalOpen) {
+                    this.closeCheatModals();
+                    return;
+                }
+
+                if (e.code === "Backquote") {
+                    e.preventDefault();
+                    audio.playButtonClick();
+                    if (this.isCheatModalOpen) this.closeCheatModals();
+                    else this.openCheatModal();
+                    return;
+                }
+
+                if (this.isCheatModalOpen) return;
+
                 if (e.code === "KeyM") {
                     audio.playButtonClick();
                     minimapOverlay.classList.toggle("hidden");
@@ -2238,6 +2389,206 @@
                     this.startNewGame();
                 }
             });
+        }
+
+        initCheatEvents() {
+            if (cheatBtn) {
+                cheatBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    if (this.isCheatModalOpen) {
+                        this.closeCheatModals();
+                    } else {
+                        this.openCheatModal();
+                    }
+                });
+            }
+
+            if (toggleCheatPassBtn && cheatPasswordInput) {
+                toggleCheatPassBtn.addEventListener("click", () => {
+                    const isHidden = cheatPasswordInput.type === "password";
+                    cheatPasswordInput.type = isHidden ? "text" : "password";
+                    toggleCheatPassBtn.textContent = isHidden ? "🙈" : "👁️";
+                });
+            }
+
+            if (cancelCheatAuthBtn) {
+                cancelCheatAuthBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    this.closeCheatModals();
+                });
+            }
+
+            if (closeCheatMenuBtn) {
+                closeCheatMenuBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    this.closeCheatModals();
+                });
+            }
+
+            if (cheatAuthForm) {
+                cheatAuthForm.addEventListener("submit", (e) => {
+                    e.preventDefault();
+                    const entered = (cheatPasswordInput.value || "").trim().toUpperCase();
+                    if (entered === SESSION_CHEAT_PASSWORD) {
+                        cheatUnlocked = true;
+                        if (cheatBtn) {
+                            cheatBtn.classList.add("unlocked");
+                            cheatBtn.textContent = "🛠️ Cheat";
+                        }
+                        if (cheatAuthError) cheatAuthError.classList.add("hidden");
+                        cheatPasswordInput.value = "";
+                        audio.playUiConfirm();
+                        cheatAuthModal.classList.add("hidden");
+                        cheatMenuModal.classList.remove("hidden");
+                        this.showToast("🔓 Sandi benar! Menu Cheat terbuka untuk sesi ini.");
+                    } else {
+                        audio.playBump();
+                        if (cheatAuthError) {
+                            cheatAuthError.textContent = "❌ Sandi salah! Sandi berubah setiap kali halaman di-reload.";
+                            cheatAuthError.classList.remove("hidden");
+                        }
+                        cheatPasswordInput.select();
+                    }
+                });
+            }
+
+            const bindCheatToggle = (el, key, onChange) => {
+                if (!el) return;
+                el.addEventListener("change", () => {
+                    audio.playButtonClick();
+                    cheatState[key] = el.checked;
+                    if (onChange) onChange(el.checked);
+                });
+            };
+
+            bindCheatToggle(cheatGodMode, "godMode");
+            bindCheatToggle(cheatInvisible, "invisible", (enabled) => {
+                if (enabled && this.monster && (this.monster.state === "CHASE" || this.monster.state === "SUSPICIOUS")) {
+                    this.monster.state = "SEARCH";
+                    this.monster.stateTimer = 2.5;
+                    this.monster.currentPath = [];
+                    this.monster.lostSightTimer = 0;
+                    this.monster.hasLOS = false;
+                }
+            });
+            bindCheatToggle(cheatFreezeBear, "freezeBear", () => {
+                if (this.monster && this.player) {
+                    const d = Math.hypot(this.player.r - this.monster.r, this.player.c - this.monster.c);
+                    this.updateMonsterStatus(d);
+                }
+            });
+            bindCheatToggle(cheatSpeedBoost, "speedBoost");
+            bindCheatToggle(cheatFullMap, "fullMap", (enabled) => {
+                if (enabled) {
+                    this.revealFullMaze();
+                    minimapOverlay.classList.remove("hidden");
+                }
+                this.drawPersonaRadar();
+            });
+
+            if (cheatGetAllKeysBtn) {
+                cheatGetAllKeysBtn.addEventListener("click", () => {
+                    if (!this.maze) return;
+                    this.maze.keys.forEach((k) => { k.collected = true; });
+                    this.keysCollected = 3;
+                    this.updateKeysUI();
+                    audio.playKeyPickup();
+                    this.drawPersonaRadar();
+                    this.showToast("🗝️ Cheat: Semua 3 Kunci Pelangi berhasil diambil!");
+                });
+            }
+
+            if (cheatTeleportExitBtn) {
+                cheatTeleportExitBtn.addEventListener("click", () => {
+                    if (!this.maze || !this.player) return;
+                    const gate = this.maze.exitGate;
+                    let targetR = gate.r;
+                    let targetC = gate.c;
+                    for (const [dr, dc] of DIR_DELTAS) {
+                        const nr = gate.r + dr;
+                        const nc = gate.c + dc;
+                        if (this.maze.isWalkable(nr, nc)) {
+                            targetR = nr;
+                            targetC = nc;
+                            break;
+                        }
+                    }
+
+                    this.player.r = targetR;
+                    this.player.c = targetC;
+                    this.player.prevR = targetR;
+                    this.player.prevC = targetC;
+                    this.player.curX = targetC * this.maze.tileSize + this.maze.tileSize / 2;
+                    this.player.curZ = targetR * this.maze.tileSize + this.maze.tileSize / 2;
+                    this.player.isAnimating = false;
+                    this.player.isMoving = false;
+                    this.player.revealSurroundings();
+                    playerCoordsEl.textContent = `Labirin [Baris: ${this.player.r}, Kolom: ${this.player.c}]`;
+
+                    audio.playUiConfirm();
+                    this.drawPersonaRadar();
+                    this.closeCheatModals();
+                    this.showToast("🚪 Cheat: Teleport ke dekat Pintu Kejutan!");
+                });
+            }
+
+            if (cheatInstantWinBtn) {
+                cheatInstantWinBtn.addEventListener("click", () => {
+                    if (!this.maze) return;
+                    this.maze.keys.forEach((k) => { k.collected = true; });
+                    this.keysCollected = 3;
+                    this.updateKeysUI();
+                    this.closeCheatModals();
+                    this.hideAllModals();
+                    this.triggerVictory();
+                });
+            }
+
+            if (cheatResetBtn) {
+                cheatResetBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    cheatState.godMode = false;
+                    cheatState.invisible = false;
+                    cheatState.freezeBear = false;
+                    cheatState.speedBoost = false;
+                    cheatState.fullMap = false;
+
+                    if (cheatGodMode) cheatGodMode.checked = false;
+                    if (cheatInvisible) cheatInvisible.checked = false;
+                    if (cheatFreezeBear) cheatFreezeBear.checked = false;
+                    if (cheatSpeedBoost) cheatSpeedBoost.checked = false;
+                    if (cheatFullMap) cheatFullMap.checked = false;
+
+                    this.drawPersonaRadar();
+                    this.showToast("🔄 Semua efek cheat dimatikan.");
+                });
+            }
+        }
+
+        openCheatModal() {
+            this.isCheatModalOpen = true;
+            if (cheatUnlocked) {
+                if (cheatAuthModal) cheatAuthModal.classList.add("hidden");
+                if (cheatMenuModal) cheatMenuModal.classList.remove("hidden");
+            } else {
+                if (cheatMenuModal) cheatMenuModal.classList.add("hidden");
+                if (cheatAuthError) cheatAuthError.classList.add("hidden");
+                if (cheatPasswordInput) {
+                    cheatPasswordInput.value = "";
+                    cheatPasswordInput.type = "password";
+                }
+                if (toggleCheatPassBtn) toggleCheatPassBtn.textContent = "👁️";
+                if (cheatAuthModal) cheatAuthModal.classList.remove("hidden");
+                setTimeout(() => {
+                    if (cheatPasswordInput) cheatPasswordInput.focus();
+                }, 40);
+            }
+        }
+
+        closeCheatModals() {
+            this.isCheatModalOpen = false;
+            if (cheatAuthModal) cheatAuthModal.classList.add("hidden");
+            if (cheatMenuModal) cheatMenuModal.classList.add("hidden");
         }
 
         toggleFullscreen() {
@@ -2327,36 +2678,45 @@
             else if (distTiles < 7.0) distText = "DEKAT";
             else if (distTiles < 13.0) distText = "SEDANG";
 
-            switch (this.monster.state) {
-                case "DORMANT":
-                    statusStr = "🐻 BERRY MASIH MENGUAP & BERSIAP MAIN PETAK UMPET...";
-                    break;
-                case "PATROL":
-                    if (distTiles < 7) {
-                        monsterTicker.classList.add("approaching");
-                        statusStr = "🐾 TERDENGAR LANGKAH LUCU BERRY MENDEKAT! AYO SEMBUNYI!";
-                        pillText = "HATI-HATI";
+            if (cheatState.freezeBear) {
+                statusStr = "🧊 BERRY SEDANG DIBEKUKAN (CHEAT AKTIF)";
+            } else {
+                switch (this.monster.state) {
+                    case "DORMANT":
+                        statusStr = "🐻 BERRY MASIH MENGUAP & BERSIAP MAIN PETAK UMPET...";
+                        break;
+                    case "PATROL":
+                        if (distTiles < 7) {
+                            monsterTicker.classList.add("approaching");
+                            statusStr = "🐾 TERDENGAR LANGKAH LUCU BERRY MENDEKAT! AYO SEMBUNYI!";
+                            pillText = "HATI-HATI";
+                            pillDanger = true;
+                        } else {
+                            statusStr = "🎈 BERRY SEDANG JALAN-JALAN MENCARI TEMAN BERMAIN...";
+                        }
+                        break;
+                    case "SUSPICIOUS":
+                        monsterTicker.classList.add("searching");
+                        statusStr = "👂 BERRY MENDENGAR LANGKAHMU! \"EIT, SIAPA DI SANA YA?\"";
+                        pillText = "TERDENGAR!";
                         pillDanger = true;
-                    } else {
-                        statusStr = "🎈 BERRY SEDANG JALAN-JALAN MENCARI TEMAN BERMAIN...";
-                    }
-                    break;
-                case "SUSPICIOUS":
-                    monsterTicker.classList.add("searching");
-                    statusStr = "👂 BERRY MENDENGAR LANGKAHMU! \"EIT, SIAPA DI SANA YA?\"";
-                    pillText = "TERDENGAR!";
-                    pillDanger = true;
-                    break;
-                case "CHASE":
-                    monsterTicker.classList.add("chasing");
-                    statusStr = "🤗 BERRY MELIHATMU! \"SINIII MAU PELUK!\" · AYO LARI CEPAT!!";
-                    pillText = "DIKEJAR BERRY!";
-                    pillDanger = true;
-                    break;
-                case "SEARCH":
-                    monsterTicker.classList.add("searching");
-                    statusStr = "🦋 BERRY BINGUNG MENCARIMU... \"KAMU NGUMPET DI MANA YA?\"";
-                    break;
+                        break;
+                    case "CHASE":
+                        monsterTicker.classList.add("chasing");
+                        if (!this.monster.hasLOS && this.monster.lostSightTimer > 0.1) {
+                            const rem = Math.max(0, 3.0 - this.monster.lostSightTimer).toFixed(1);
+                            statusStr = `👀 BERRY TAK MELIHATMU! BERTAHAN SEMBUNYI (${rem}d)...`;
+                        } else {
+                            statusStr = "🤗 BERRY MELIHATMU! \"SINIII MAU PELUK!\" · AYO LARI CEPAT!!";
+                        }
+                        pillText = "DIKEJAR BERRY!";
+                        pillDanger = true;
+                        break;
+                    case "SEARCH":
+                        monsterTicker.classList.add("searching");
+                        statusStr = "🦋 BERRY BINGUNG MENCARIMU... \"KAMU NGUMPET DI MANA YA?\"";
+                        break;
+                }
             }
 
             tickerText.textContent = statusStr;
@@ -2397,21 +2757,24 @@
             ctx.fillStyle = "rgba(38, 22, 26, 0.92)";
             ctx.fillRect(0, 0, w, h);
 
-            const viewRadius = 3;
+            const fullMode = cheatState.fullMap;
+            const viewRadius = fullMode ? Math.floor(Math.max(this.maze.rows, this.maze.cols) / 2) : 3;
             const tileSize = w / (viewRadius * 2 + 1);
 
             const pr = this.player.r;
             const pc = this.player.c;
+            const centerR = fullMode ? viewRadius : pr;
+            const centerC = fullMode ? viewRadius : pc;
 
-            ctx.lineWidth = 2.0;
+            ctx.lineWidth = fullMode ? 1.0 : 2.0;
             for (let dr = -viewRadius; dr <= viewRadius; dr++) {
                 for (let dc = -viewRadius; dc <= viewRadius; dc++) {
-                    const r = pr + dr;
-                    const c = pc + dc;
+                    const r = centerR + dr;
+                    const c = centerC + dc;
                     const sx = (dc + viewRadius) * tileSize;
                     const sy = (dr + viewRadius) * tileSize;
 
-                    if (r >= 0 && r < this.maze.rows && c >= 0 && c < this.maze.cols && this.maze.explored[r][c]) {
+                    if (r >= 0 && r < this.maze.rows && c >= 0 && c < this.maze.cols && (fullMode || this.maze.explored[r][c])) {
                         if (this.maze.grid[r][c] === 0) {
                             ctx.fillStyle = "rgba(92, 56, 62, 0.72)";
                             ctx.fillRect(sx, sy, tileSize, tileSize);
@@ -2437,15 +2800,15 @@
 
             // Draw keys on minimap
             this.maze.keys.forEach(k => {
-                if (!k.collected && this.maze.explored[k.r][k.c]) {
-                    const dr = k.r - pr;
-                    const dc = k.c - pc;
+                if (!k.collected && (fullMode || this.maze.explored[k.r][k.c])) {
+                    const dr = k.r - centerR;
+                    const dc = k.c - centerC;
                     if (Math.abs(dr) <= viewRadius && Math.abs(dc) <= viewRadius) {
                         const kx = (dc + viewRadius + 0.5) * tileSize;
                         const ky = (dr + viewRadius + 0.5) * tileSize;
                         ctx.fillStyle = "#f59e0b";
                         ctx.beginPath();
-                        ctx.arc(kx, ky, tileSize * 0.3, 0, Math.PI * 2);
+                        ctx.arc(kx, ky, Math.max(2.5, tileSize * 0.34), 0, Math.PI * 2);
                         ctx.fill();
                     }
                 }
@@ -2454,43 +2817,43 @@
             // Draw Exit Gate on minimap
             const gateR = this.maze.exitGate.r;
             const gateC = this.maze.exitGate.c;
-            if (this.maze.explored[gateR][gateC]) {
-                const dr = gateR - pr;
-                const dc = gateC - pc;
+            if (fullMode || this.maze.explored[gateR][gateC]) {
+                const dr = gateR - centerR;
+                const dc = gateC - centerC;
                 if (Math.abs(dr) <= viewRadius && Math.abs(dc) <= viewRadius) {
                     const gx = (dc + viewRadius) * tileSize;
                     const gy = (dr + viewRadius) * tileSize;
                     ctx.fillStyle = "#10b981";
-                    ctx.fillRect(gx + 2, gy + 2, tileSize - 4, tileSize - 4);
+                    ctx.fillRect(gx + 1, gy + 1, Math.max(3, tileSize - 2), Math.max(3, tileSize - 2));
                 }
             }
 
             // Draw Berry the Pink Bear on radar if within range
             if (this.monster) {
-                const mdr = this.monster.r - pr;
-                const mdc = this.monster.c - pc;
-                if (Math.abs(mdr) <= viewRadius && Math.abs(mdc) <= viewRadius && this.maze.explored[this.monster.r][this.monster.c]) {
+                const mdr = this.monster.r - centerR;
+                const mdc = this.monster.c - centerC;
+                if (Math.abs(mdr) <= viewRadius && Math.abs(mdc) <= viewRadius && (fullMode || this.maze.explored[this.monster.r][this.monster.c])) {
                     const mx = (mdc + viewRadius + 0.5) * tileSize;
                     const my = (mdr + viewRadius + 0.5) * tileSize;
                     ctx.fillStyle = "#ec4899";
                     ctx.beginPath();
-                    ctx.arc(mx, my, tileSize * 0.34, 0, Math.PI * 2);
+                    ctx.arc(mx, my, Math.max(2.8, tileSize * 0.36), 0, Math.PI * 2);
                     ctx.fill();
                     ctx.strokeStyle = "#ffffff";
-                    ctx.lineWidth = 1.5;
+                    ctx.lineWidth = fullMode ? 1.0 : 1.5;
                     ctx.stroke();
                 }
             }
 
             // Player arrow
-            const centerX = (viewRadius + 0.5) * tileSize;
-            const centerY = (viewRadius + 0.5) * tileSize;
+            const playerScreenX = (pc - centerC + viewRadius + 0.5) * tileSize;
+            const playerScreenY = (pr - centerR + viewRadius + 0.5) * tileSize;
 
             ctx.save();
-            ctx.translate(centerX, centerY);
+            ctx.translate(playerScreenX, playerScreenY);
             ctx.rotate(this.player.facing * (Math.PI / 2));
 
-            const arrowSize = tileSize * 0.42;
+            const arrowSize = Math.max(3.5, tileSize * 0.45);
             ctx.fillStyle = "#0284c7";
             ctx.strokeStyle = "#ffffff";
             ctx.lineWidth = 1.5;
@@ -2537,7 +2900,7 @@
                     this.lastFrameTime = now;
                     const timeSec = now / 1000;
 
-                    if (this.state === "PLAYING") {
+                    if (this.state === "PLAYING" && !this.isCheatModalOpen) {
                         this.player.update(dt);
                         this.monster.update(dt, this.player, timeSec);
 
@@ -2576,7 +2939,7 @@
                         }
 
                         // Bear hug check
-                        if (this.monster.r === this.player.r && this.monster.c === this.player.c) {
+                        if (!cheatState.godMode && this.monster.r === this.player.r && this.monster.c === this.player.c) {
                             this.triggerGameOver();
                         }
 

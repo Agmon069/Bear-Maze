@@ -81,6 +81,7 @@
                 <div class="hud-buttons">
                     <button id="muteButton" class="icon-button" type="button" aria-pressed="false" title="Suara ON/OFF">🔊 Suara ON</button>
                     <button id="mapToggleBtn" class="icon-button map-btn" type="button" title="Buka / Tutup Peta Labirin [M]">🗺️ Peta</button>
+                    <button id="cheatBtn" class="icon-button cheat-btn" type="button" title="Menu Cheat (Sandi Sesi) [`]">🔐 Cheat</button>
                     <button id="fullscreenBtn" class="icon-button fullscreen-btn" type="button" aria-pressed="false" title="Layar Penuh [F]">⛶ Layar Penuh</button>
                 </div>
             </div>
@@ -226,6 +227,96 @@
                         <div class="screen-actions">
                             <button id="playAgainBtn" class="cta-button victory-button" type="button">🌈 MAIN LAGI DI LABIRIN BARU!</button>
                         </div>
+                    </div>
+                </div>
+
+                <!-- CHEAT PASSWORD OVERLAY -->
+                <div class="screen-overlay hidden" id="cheatAuthModal" role="dialog" aria-modal="true" aria-labelledby="cheatAuthTitle">
+                    <div class="modal-box cheat-modal-box">
+                        <div class="badge-tag">🔐 AKSES TERBATAS</div>
+                        <h2 id="cheatAuthTitle">MENU CHEAT TERKUNCI</h2>
+                        <p class="modal-desc">
+                            Masukkan sandi sesi untuk membuka Menu Cheat. Sandi ini selalu berubah setiap kali halaman di-reload.
+                        </p>
+                        <form id="cheatAuthForm" class="cheat-auth-form" autocomplete="off">
+                            <div class="cheat-password-row">
+                                <input
+                                    type="password"
+                                    id="cheatPasswordInput"
+                                    class="cheat-input"
+                                    placeholder="Masukkan sandi sesi (cth: BERRY-XXXXXX)"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    required
+                                />
+                                <button type="button" id="toggleCheatPassBtn" class="cheat-eye-btn" title="Tampilkan / Sembunyikan Sandi" aria-label="Tampilkan atau sembunyikan sandi">👁️</button>
+                            </div>
+                            <p id="cheatAuthError" class="cheat-error hidden" role="alert"></p>
+                            <div class="cheat-modal-actions">
+                                <button type="submit" id="unlockCheatBtn" class="cta-button cheat-unlock-btn">🔓 BUKA MENU CHEAT</button>
+                                <button type="button" id="cancelCheatAuthBtn" class="secondary-button">✖ Tutup</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- CHEAT MENU OVERLAY -->
+                <div class="screen-overlay hidden" id="cheatMenuModal" role="dialog" aria-modal="true" aria-labelledby="cheatMenuTitle">
+                    <div class="modal-box modal-wide cheat-menu-box">
+                        <div class="badge-tag cheat-unlocked-tag">🔓 SESI TERBUKA · MENU CHEAT AKTIF</div>
+                        <h2 id="cheatMenuTitle">🛠️ MENU CHEAT CERIA</h2>
+                        <p class="modal-desc">Aktifkan bantuan sesukamu! Cheat otomatis terkunci kembali saat halaman di-reload.</p>
+
+                        <div class="cheat-grid">
+                            <label class="cheat-toggle-item" for="cheatGodMode">
+                                <div class="cheat-item-info">
+                                    <span class="cheat-item-title">🛡️ Kebal Pelukan Berry</span>
+                                    <span class="cheat-item-desc">Berry tidak bisa menangkapmu</span>
+                                </div>
+                                <input type="checkbox" id="cheatGodMode" class="cheat-switch" />
+                            </label>
+
+                            <label class="cheat-toggle-item" for="cheatInvisible">
+                                <div class="cheat-item-info">
+                                    <span class="cheat-item-title">👻 Mode Tak Terlihat</span>
+                                    <span class="cheat-item-desc">Berry tak bisa melihat atau mendengarmu</span>
+                                </div>
+                                <input type="checkbox" id="cheatInvisible" class="cheat-switch" />
+                            </label>
+
+                            <label class="cheat-toggle-item" for="cheatFreezeBear">
+                                <div class="cheat-item-info">
+                                    <span class="cheat-item-title">🧊 Bekukan Berry</span>
+                                    <span class="cheat-item-desc">Berry berhenti diam di tempat</span>
+                                </div>
+                                <input type="checkbox" id="cheatFreezeBear" class="cheat-switch" />
+                            </label>
+
+                            <label class="cheat-toggle-item" for="cheatSpeedBoost">
+                                <div class="cheat-item-info">
+                                    <span class="cheat-item-title">⚡ Gerak Super Cepat</span>
+                                    <span class="cheat-item-desc">Langkah &amp; putar badan jauh lebih cepat</span>
+                                </div>
+                                <input type="checkbox" id="cheatSpeedBoost" class="cheat-switch" />
+                            </label>
+
+                            <label class="cheat-toggle-item" for="cheatFullMap">
+                                <div class="cheat-item-info">
+                                    <span class="cheat-item-title">🗺️ Buka Semua Peta</span>
+                                    <span class="cheat-item-desc">Tampilkan seluruh labirin, kunci &amp; Berry di radar</span>
+                                </div>
+                                <input type="checkbox" id="cheatFullMap" class="cheat-switch" />
+                            </label>
+                        </div>
+
+                        <div class="cheat-actions-row">
+                            <button type="button" id="cheatGetAllKeysBtn" class="cheat-action-btn">🗝️ Ambil 3 Kunci</button>
+                            <button type="button" id="cheatTeleportExitBtn" class="cheat-action-btn">🚪 Teleport ke Pintu</button>
+                            <button type="button" id="cheatInstantWinBtn" class="cheat-action-btn cheat-win-btn">🏆 Menang Instan</button>
+                            <button type="button" id="cheatResetBtn" class="cheat-action-btn cheat-reset-btn">🔄 Matikan Semua</button>
+                        </div>
+
+                        <button type="button" id="closeCheatMenuBtn" class="cta-button">✔ LANJUT BERMAIN</button>
                     </div>
                 </div>
             </div>
