@@ -52,6 +52,10 @@
                             <span class="key-icon">🗝️</span>
                             <span class="key-name">Stroberi</span>
                         </div>
+                        <div class="key-slot key-cursed hidden" id="keySlot4" title="Kunci Terkutuk (Kunci Tambahan)">
+                            <span class="key-icon">🩸</span>
+                            <span class="key-name">Terkutuk</span>
+                        </div>
                     </div>
                 </div>
 
@@ -98,6 +102,9 @@
 
                 <!-- Cute Pink Bubble Vignette Overlay -->
                 <div class="vignette-overlay" id="vignetteOverlay"></div>
+
+                <!-- Random Jumpscare Flash Overlay (Very Hard) -->
+                <div class="jumpscare-overlay hidden" id="jumpscareOverlay" aria-hidden="true"></div>
 
                 <!-- Radar Minimap -->
                 <div class="persona-minimap-wrapper" id="minimapOverlay">
@@ -150,15 +157,15 @@
                                 <div class="mission-checklist">
                                     <div class="checklist-item">
                                         <span class="check-icon">1</span>
-                                        <div><strong>Cari 3 Kunci Pelangi</strong>: Kunci Mint, Madu, dan Stroberi di sudut labirin.</div>
+                                        <div id="missionStep1"><strong>Cari 3 Kunci Pelangi</strong>: Kunci Mint, Madu, dan Stroberi di sudut labirin.</div>
                                     </div>
                                     <div class="checklist-item">
                                         <span class="check-icon">2</span>
-                                        <div><strong>Main Petak Umpet</strong>: Jangan sampai tertangkap pelukan Berry si Beruang Pink!</div>
+                                        <div id="missionStep2"><strong>Main Petak Umpet</strong>: Jangan sampai tertangkap pelukan Berry si Beruang Pink!</div>
                                     </div>
                                     <div class="checklist-item">
                                         <span class="check-icon">3</span>
-                                        <div><strong>Buka Pintu Kejutan Pelangi</strong> setelah ketiga kunci berhasil terkumpul!</div>
+                                        <div id="missionStep3"><strong>Buka Pintu Kejutan Pelangi</strong> setelah ketiga kunci berhasil terkumpul!</div>
                                     </div>
                                 </div>
                             </div>
@@ -171,6 +178,28 @@
                                     <div>• <kbd>S</kbd> : <strong>Putar Balik (180°)</strong></div>
                                     <div>• <kbd>M</kbd> : Peta Mini · <kbd>F</kbd> : Layar Penuh</div>
                                 </div>
+                            </div>
+                        </div>
+
+                        <div class="difficulty-section">
+                            <h3 class="col-title">🎚️ PILIH TINGKAT KESULITAN</h3>
+                            <div class="difficulty-grid" role="radiogroup" aria-label="Pilih tingkat kesulitan">
+                                <button type="button" class="diff-card" data-difficulty="easy" aria-checked="false">
+                                    <span class="diff-badge">🌸 EASY</span>
+                                    <span class="diff-info">2 Kunci · Berry hanya memeluk (tidak mati)</span>
+                                </button>
+                                <button type="button" class="diff-card active" data-difficulty="normal" aria-checked="true">
+                                    <span class="diff-badge">🧸 NORMAL</span>
+                                    <span class="diff-info">3 Kunci · Petak umpet klasik ceria</span>
+                                </button>
+                                <button type="button" class="diff-card diff-hard" data-difficulty="hard" aria-checked="false">
+                                    <span class="diff-badge">🩸 HARD</span>
+                                    <span class="diff-info">Bercak darah · Agak gelap · Berry cepat &amp; seram</span>
+                                </button>
+                                <button type="button" class="diff-card diff-veryhard" data-difficulty="veryhard" aria-checked="false">
+                                    <span class="diff-badge">💀 VERY HARD</span>
+                                    <span class="diff-info">Sangat gelap · Kejar terus · 3+1 Kunci · Jumpscare acak</span>
+                                </button>
                             </div>
                         </div>
 
@@ -198,6 +227,7 @@
                         </div>
                         <div class="screen-actions">
                             <button id="restartBtn" class="cta-button retry-button" type="button">🍭 MAIN LAGI YUK!</button>
+                            <button id="goChangeDiffBtn" class="secondary-button modal-sec-btn" type="button">🎚️ Ganti Level</button>
                         </div>
                     </div>
                 </div>
@@ -207,13 +237,13 @@
                     <div class="modal-box victory-box">
                         <div class="trophy-anim">🏆</div>
                         <h2 class="victory-title">HOREEE! KAMU MENANG PETAK UMPET!</h2>
-                        <p class="modal-desc">
+                        <p class="modal-desc" id="victoryDesc">
                             Hebat sekali! Ketiga Kunci Pelangi berhasil membuka Pintu Kejutan. Berry si Beruang Pink bertepuk tangan gembira untukmu!
                         </p>
                         <div class="stats-summary">
                             <div class="stat-box">
                                 <span class="stat-label">TOTAL KUNCI</span>
-                                <strong class="gold-text">3 / 3</strong>
+                                <strong class="gold-text" id="vicTotalKeys">3 / 3</strong>
                             </div>
                             <div class="stat-box">
                                 <span class="stat-label">WAKTU SELESAI</span>
@@ -226,6 +256,7 @@
                         </div>
                         <div class="screen-actions">
                             <button id="playAgainBtn" class="cta-button victory-button" type="button">🌈 MAIN LAGI DI LABIRIN BARU!</button>
+                            <button id="vicChangeDiffBtn" class="secondary-button modal-sec-btn" type="button">🎚️ Ganti Level</button>
                         </div>
                     </div>
                 </div>
@@ -310,7 +341,7 @@
                         </div>
 
                         <div class="cheat-actions-row">
-                            <button type="button" id="cheatGetAllKeysBtn" class="cheat-action-btn">🗝️ Ambil 3 Kunci</button>
+                            <button type="button" id="cheatGetAllKeysBtn" class="cheat-action-btn">🗝️ Ambil Semua Kunci</button>
                             <button type="button" id="cheatTeleportExitBtn" class="cheat-action-btn">🚪 Teleport ke Pintu</button>
                             <button type="button" id="cheatInstantWinBtn" class="cheat-action-btn cheat-win-btn">🏆 Menang Instan</button>
                             <button type="button" id="cheatResetBtn" class="cheat-action-btn cheat-reset-btn">🔄 Matikan Semua</button>
@@ -324,6 +355,7 @@
             <!-- Bottom HUD / Quick Status Bar -->
             <div class="bottom-hud">
                 <span>Status: <strong id="playerStatus" class="status-pill">CERIA</strong></span>
+                <span>Level: <button type="button" id="hudDifficultyBtn" class="diff-pill normal" title="Klik untuk ganti tingkat kesulitan">🧸 NORMAL</button></span>
                 <span>Arah Hadap: <strong id="playerFacingText">UTARA (N)</strong></span>
                 <span>Jarak Berry: <strong id="monsterDistanceText">JAUH</strong></span>
                 <span>Posisi: <strong id="playerCoords">Labirin [Baris: 1, Kolom: 1]</strong></span>
@@ -340,6 +372,7 @@
                 </p>
             </div>
             <div class="help-controls">
+                <button id="changeDiffBtn" class="secondary-button" type="button">🎚️ Pilih Level</button>
                 <button id="howToPlayBtn" class="secondary-button" type="button">📖 Panduan</button>
                 <button id="quickRestartBtn" class="secondary-button" type="button">🔄 Mulai Ulang</button>
             </div>

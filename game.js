@@ -34,6 +34,7 @@
     const keySlot1 = $("keySlot1");
     const keySlot2 = $("keySlot2");
     const keySlot3 = $("keySlot3");
+    const keySlot4 = $("keySlot4");
     const keysCountLabel = document.querySelector(".keys-container .hud-label");
     const heartbeatCard = $("heartbeatCard");
     const heartIcon = $("heartIcon");
@@ -47,6 +48,8 @@
     const monsterDistanceText = $("monsterDistanceText");
     const playerCoordsEl = $("playerCoords");
     const vignetteOverlay = $("vignetteOverlay");
+    const jumpscareOverlay = $("jumpscareOverlay");
+    const canvasWrap = $("canvasWrap");
     const gameToast = $("gameToast");
     const interactionPrompt = $("interactionPrompt");
     const minimapOverlay = $("minimapOverlay");
@@ -76,24 +79,135 @@
     const cheatResetBtn = $("cheatResetBtn");
     const closeCheatMenuBtn = $("closeCheatMenuBtn");
 
-    // Buttons
+    // Buttons & Difficulty Controls
     const startGameBtn = $("startGameBtn");
     const restartBtn = $("restartBtn");
     const playAgainBtn = $("playAgainBtn");
+    const goChangeDiffBtn = $("goChangeDiffBtn");
+    const vicChangeDiffBtn = $("vicChangeDiffBtn");
+    const changeDiffBtn = $("changeDiffBtn");
+    const hudDifficultyBtn = $("hudDifficultyBtn");
     const muteButton = $("muteButton");
     const mapToggleBtn = $("mapToggleBtn");
     const fullscreenBtn = $("fullscreenBtn");
     const quickRestartBtn = $("quickRestartBtn");
     const howToPlayBtn = $("howToPlayBtn");
     const gameShell = document.querySelector(".game-shell");
+    const radarBox = document.querySelector(".persona-radar-box");
+    const diffCards = document.querySelectorAll(".diff-card");
+    const missionStep1 = $("missionStep1");
+    const missionStep2 = $("missionStep2");
+    const missionStep3 = $("missionStep3");
+    const gameOverDesc = $("gameOverDesc");
+    const victoryDesc = $("victoryDesc");
 
     // Stats display
     const goKeysFound = $("goKeysFound");
     const goSurvivalTime = $("goSurvivalTime");
+    const vicTotalKeys = $("vicTotalKeys");
     const vicTime = $("vicTime");
     const vicBestTime = $("vicBestTime");
 
     const BEST_TIME_KEY = "pinkyBearMazeBestTime";
+
+    const DIFFICULTY_CONFIGS = {
+        easy: {
+            id: "easy",
+            label: "🌸 EASY",
+            keysRequired: 2,
+            lethalHug: false,
+            relentlessChase: false,
+            alwaysFastHeartbeat: false,
+            bonusKeyAfterThree: false,
+            randomJumpscares: false,
+            chaseStep: 0.72,
+            patrolStep: 1.15,
+            chaseAnim: 0.36,
+            patrolAnim: 0.54,
+            losRange: 11,
+            horrorLevel: 0,
+            mapCornerVignette: 0,
+            clearColor: [0.16, 0.10, 0.12],
+            lightColor: [1.0, 0.93, 0.88],
+            lightBase: 0.92,
+            flickerAmp: 0.10,
+            ambientColor: [0.36, 0.30, 0.31],
+            fogColor: [0.16, 0.10, 0.12],
+            fogDensity: 0.030
+        },
+        normal: {
+            id: "normal",
+            label: "🧸 NORMAL",
+            keysRequired: 3,
+            lethalHug: true,
+            relentlessChase: false,
+            alwaysFastHeartbeat: false,
+            bonusKeyAfterThree: false,
+            randomJumpscares: false,
+            chaseStep: 0.65,
+            patrolStep: 1.05,
+            chaseAnim: 0.32,
+            patrolAnim: 0.48,
+            losRange: 12,
+            horrorLevel: 0,
+            mapCornerVignette: 0,
+            clearColor: [0.14, 0.09, 0.10],
+            lightColor: [0.96, 0.88, 0.84],
+            lightBase: 0.82,
+            flickerAmp: 0.12,
+            ambientColor: [0.30, 0.25, 0.26],
+            fogColor: [0.14, 0.09, 0.10],
+            fogDensity: 0.038
+        },
+        hard: {
+            id: "hard",
+            label: "🩸 HARD",
+            keysRequired: 3,
+            lethalHug: true,
+            relentlessChase: false,
+            alwaysFastHeartbeat: false,
+            bonusKeyAfterThree: false,
+            randomJumpscares: false,
+            chaseStep: 0.50,
+            patrolStep: 0.84,
+            chaseAnim: 0.25,
+            patrolAnim: 0.38,
+            losRange: 12,
+            horrorLevel: 1,
+            mapCornerVignette: 0.94,
+            clearColor: [0.06, 0.025, 0.035],
+            lightColor: [0.94, 0.78, 0.75],
+            lightBase: 0.68,
+            flickerAmp: 0.16,
+            ambientColor: [0.14, 0.09, 0.10],
+            fogColor: [0.06, 0.025, 0.035],
+            fogDensity: 0.085
+        },
+        veryhard: {
+            id: "veryhard",
+            label: "💀 VERY HARD",
+            keysRequired: 3,
+            lethalHug: true,
+            relentlessChase: true,
+            alwaysFastHeartbeat: true,
+            bonusKeyAfterThree: true,
+            randomJumpscares: true,
+            chaseStep: 0.42,
+            patrolStep: 0.72,
+            chaseAnim: 0.21,
+            patrolAnim: 0.33,
+            losRange: 14,
+            horrorLevel: 2,
+            mapCornerVignette: 1.0,
+            clearColor: [0.012, 0.004, 0.006],
+            lightColor: [0.85, 0.56, 0.54],
+            lightBase: 0.36,
+            flickerAmp: 0.30,
+            ambientColor: [0.028, 0.014, 0.018],
+            fogColor: [0.012, 0.004, 0.006],
+            fogDensity: 0.195
+        }
+    };
 
     // Session Cheat Password (regenerated randomly every page reload, never persisted)
     function generateSessionCheatPassword() {
@@ -337,11 +451,38 @@
             this.muted = false;
             this.ambientGain = null;
             this.ambientFilter = null;
+            this.ambientLfo = null;
             this.ambientOscs = [];
             this.chimeTimer = null;
             this.noiseBuffer = null;
             this.stepFoot = false;
             this.melodyStep = 0;
+            this.horrorLevel = 0; // 0: Easy/Normal, 1: Hard, 2: Very Hard
+        }
+
+        setDifficulty(diff) {
+            this.horrorLevel = (diff === "veryhard") ? 2 : (diff === "hard" ? 1 : 0);
+            if (!this.ctx || this.ambientOscs.length === 0) return;
+
+            const now = this.ctx.currentTime;
+            const freqs = this.horrorLevel === 2
+                ? [64.8, 97.5, 139.2, 154.8]
+                : (this.horrorLevel === 1
+                    ? [65.41, 98.00, 138.59, 155.56]
+                    : [130.81, 196.00, 261.63, 329.63]);
+
+            this.ambientOscs.forEach((osc, idx) => {
+                if (freqs[idx] !== undefined) {
+                    osc.frequency.setTargetAtTime(freqs[idx], now, 0.35);
+                }
+                osc.type = this.horrorLevel > 0
+                    ? (idx % 2 === 0 ? "sawtooth" : "triangle")
+                    : (idx % 2 === 0 ? "sine" : "triangle");
+            });
+
+            if (this.ambientLfo) {
+                this.ambientLfo.frequency.setTargetAtTime(this.horrorLevel > 0 ? 0.25 : 0.12, now, 0.3);
+            }
         }
 
         init() {
@@ -400,18 +541,25 @@
                 // Gentle warm LFO filter sweep
                 const lfo = this.ctx.createOscillator();
                 const lfoGain = this.ctx.createGain();
-                lfo.frequency.setValueAtTime(0.12, this.ctx.currentTime);
+                lfo.frequency.setValueAtTime(this.horrorLevel > 0 ? 0.25 : 0.12, this.ctx.currentTime);
                 lfoGain.gain.setValueAtTime(140, this.ctx.currentTime);
                 lfo.connect(lfoGain);
                 lfoGain.connect(this.ambientFilter.frequency);
                 lfo.start();
+                this.ambientLfo = lfo;
 
-                // Cheerful C Major warm toy pad: C3 (130.81Hz), G3 (196.00Hz), C4 (261.63Hz), E4 (329.63Hz)
-                const chordFrequencies = [130.81, 196.00, 261.63, 329.63];
+                const chordFrequencies = this.horrorLevel === 2
+                    ? [64.8, 97.5, 139.2, 154.8]
+                    : (this.horrorLevel === 1
+                        ? [65.41, 98.00, 138.59, 155.56]
+                        : [130.81, 196.00, 261.63, 329.63]);
+
                 chordFrequencies.forEach((freq, idx) => {
                     const osc = this.ctx.createOscillator();
                     const oscGain = this.ctx.createGain();
-                    osc.type = (idx % 2 === 0) ? "sine" : "triangle";
+                    osc.type = this.horrorLevel > 0
+                        ? (idx % 2 === 0 ? "sawtooth" : "triangle")
+                        : (idx % 2 === 0 ? "sine" : "triangle");
                     osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
 
                     const vol = (idx === 0) ? 0.22 : 0.14;
@@ -446,8 +594,10 @@
             if (this.muted || !this.ctx || this.ctx.state === "suspended") return;
             try {
                 const now = this.ctx.currentTime;
-                // Happy C Major Pentatonic Music Box: C5, D5, E5, G5, A5, C6
-                const scale = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+                const isHorror = this.horrorLevel > 0;
+                const scale = isHorror
+                    ? [392.00, 415.30, 493.88, 523.25, 554.37, 622.25]
+                    : [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
                 const freq = scale[this.melodyStep % scale.length];
                 this.melodyStep = (this.melodyStep + 1 + Math.floor(Math.random() * 2)) % scale.length;
 
@@ -459,12 +609,13 @@
                 osc1.frequency.setValueAtTime(freq, now);
 
                 osc2.type = "triangle";
-                osc2.frequency.setValueAtTime(freq * 2.0, now);
+                osc2.frequency.setValueAtTime(isHorror ? freq * 1.414 : freq * 2.0, now);
 
-                const baseVol = 0.055;
+                const baseVol = isHorror ? 0.048 : 0.055;
+                const dur = isHorror ? 2.1 : 1.4;
                 gain.gain.setValueAtTime(0.001, now);
-                gain.gain.linearRampToValueAtTime(baseVol, now + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+                gain.gain.linearRampToValueAtTime(baseVol, now + 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
                 osc1.connect(gain);
                 osc2.connect(gain);
@@ -472,24 +623,25 @@
 
                 osc1.start(now);
                 osc2.start(now);
-                osc1.stop(now + 1.45);
-                osc2.stop(now + 1.45);
+                osc1.stop(now + dur + 0.05);
+                osc2.stop(now + dur + 0.05);
             } catch (e) {}
         }
 
         updateAmbience(monsterState, distTiles) {
             if (this.muted || !this.ctx || !this.ambientFilter || !this.ambientGain) return;
             const now = this.ctx.currentTime;
+            const isHorror = this.horrorLevel > 0;
 
             if (monsterState === "CHASE") {
-                this.ambientFilter.frequency.setTargetAtTime(800, now, 0.4);
-                this.ambientGain.gain.setTargetAtTime(0.14, now, 0.3);
+                this.ambientFilter.frequency.setTargetAtTime(isHorror ? 920 : 800, now, 0.4);
+                this.ambientGain.gain.setTargetAtTime(isHorror ? 0.18 : 0.14, now, 0.3);
             } else if (distTiles < 7) {
-                this.ambientFilter.frequency.setTargetAtTime(600, now, 0.5);
-                this.ambientGain.gain.setTargetAtTime(0.11, now, 0.4);
+                this.ambientFilter.frequency.setTargetAtTime(isHorror ? 520 : 600, now, 0.5);
+                this.ambientGain.gain.setTargetAtTime(isHorror ? 0.14 : 0.11, now, 0.4);
             } else {
-                this.ambientFilter.frequency.setTargetAtTime(450, now, 0.8);
-                this.ambientGain.gain.setTargetAtTime(0.08, now, 0.8);
+                this.ambientFilter.frequency.setTargetAtTime(isHorror ? 280 : 450, now, 0.8);
+                this.ambientGain.gain.setTargetAtTime(isHorror ? 0.11 : 0.08, now, 0.8);
             }
         }
 
@@ -554,15 +706,15 @@
             this.resume();
             const now = this.ctx.currentTime;
             this.stepFoot = !this.stepFoot;
+            const isHorror = this.horrorLevel > 0;
 
-            // Playful bouncy sneaker step on toy floor
             const tapOsc = this.ctx.createOscillator();
             const tapGain = this.ctx.createGain();
             tapOsc.type = "triangle";
-            tapOsc.frequency.setValueAtTime(this.stepFoot ? 340 : 300, now);
-            tapOsc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+            tapOsc.frequency.setValueAtTime(isHorror ? (this.stepFoot ? 190 : 165) : (this.stepFoot ? 340 : 300), now);
+            tapOsc.frequency.exponentialRampToValueAtTime(isHorror ? 78 : 140, now + 0.06);
 
-            tapGain.gain.setValueAtTime(0.24, now);
+            tapGain.gain.setValueAtTime(isHorror ? 0.20 : 0.24, now);
             tapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
 
             tapOsc.connect(tapGain);
@@ -570,15 +722,14 @@
             tapOsc.start(now);
             tapOsc.stop(now + 0.075);
 
-            // Soft scuff
             const noiseBuf = this.getNoiseBuffer();
             if (noiseBuf) {
                 const noise = this.ctx.createBufferSource();
                 noise.buffer = noiseBuf;
                 const noiseFilter = this.ctx.createBiquadFilter();
                 noiseFilter.type = "bandpass";
-                noiseFilter.frequency.setValueAtTime(this.stepFoot ? 1900 : 1650, now);
-                noiseFilter.Q.setValueAtTime(2.5, now);
+                noiseFilter.frequency.setValueAtTime(isHorror ? (this.stepFoot ? 1100 : 950) : (this.stepFoot ? 1900 : 1650), now);
+                noiseFilter.Q.setValueAtTime(isHorror ? 1.8 : 2.5, now);
 
                 const noiseGain = this.ctx.createGain();
                 noiseGain.gain.setValueAtTime(0.14, now);
@@ -635,18 +786,18 @@
             const distVol = Math.max(0, 1.0 - distance / 18.0);
             if (distVol <= 0.01) return;
 
-            // Cute plushy pom-pom bounce step for Berry the Pink Bear
+            const isHorror = this.horrorLevel > 0;
             const osc = this.ctx.createOscillator();
             const gain = this.ctx.createGain();
             const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
 
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(140, now);
-            osc.frequency.exponentialRampToValueAtTime(75, now + 0.18);
+            osc.type = isHorror ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(isHorror ? 92 : 140, now);
+            osc.frequency.exponentialRampToValueAtTime(isHorror ? 34 : 75, now + 0.22);
 
-            const vol = distVol * 0.28;
+            const vol = distVol * (isHorror ? 0.36 : 0.28);
             gain.gain.setValueAtTime(vol, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (isHorror ? 0.26 : 0.20));
 
             if (panner) {
                 const pan = Math.sin(angleDiff);
@@ -660,13 +811,41 @@
             }
 
             osc.start(now);
-            osc.stop(now + 0.22);
+            osc.stop(now + 0.28);
         }
 
         playMonsterRoar(distance) {
             if (this.muted || !this.ctx) return;
             const now = this.ctx.currentTime;
             const distVol = Math.max(0.2, 1.0 - distance / 22.0);
+
+            if (this.horrorLevel > 0) {
+                // Eerie horror shriek-growl on Hard / Very Hard
+                [240, 355].forEach((baseF, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const filter = this.ctx.createBiquadFilter();
+
+                    osc.type = idx === 0 ? "sawtooth" : "triangle";
+                    osc.frequency.setValueAtTime(baseF, now);
+                    osc.frequency.exponentialRampToValueAtTime(baseF * 2.1, now + 0.14);
+                    osc.frequency.exponentialRampToValueAtTime(baseF * 0.62, now + 0.55);
+
+                    filter.type = "lowpass";
+                    filter.frequency.setValueAtTime(1400, now);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.22 * distVol, now + 0.04);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                });
+                return;
+            }
 
             // Cute teddy bear squeak-squeak greeting ("Pip-pip!")
             [0, 0.14].forEach((offset, idx) => {
@@ -692,37 +871,41 @@
         playHeartbeatSound(volume = 0.15) {
             if (this.muted || !this.ctx) return;
             const now = this.ctx.currentTime;
+            const isHorror = this.horrorLevel > 0;
+            const mult = isHorror ? 1.25 : 1.0;
 
             const playThump = (time, freq, gainVal) => {
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = "sine";
                 osc.frequency.setValueAtTime(freq, time);
-                osc.frequency.exponentialRampToValueAtTime(45, time + 0.1);
-                gain.gain.setValueAtTime(gainVal * 0.7, time);
-                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+                osc.frequency.exponentialRampToValueAtTime(isHorror ? 34 : 45, time + 0.12);
+                gain.gain.setValueAtTime(gainVal * 0.7 * mult, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start(time);
-                osc.stop(time + 0.12);
+                osc.stop(time + 0.14);
             };
 
-            playThump(now, 95, volume);
-            playThump(now + 0.13, 80, volume * 0.7);
+            playThump(now, isHorror ? 78 : 95, volume);
+            playThump(now + 0.13, isHorror ? 64 : 80, volume * 0.72);
         }
 
         playKeyPickup() {
             if (this.muted || !this.ctx) return;
             const now = this.ctx.currentTime;
-            const notes = [587.33, 783.99, 987.77, 1174.66, 1567.98]; // Sparkly magical toy chime
+            const notes = this.horrorLevel > 0
+                ? [440.00, 523.25, 622.25, 783.99, 932.33]
+                : [587.33, 783.99, 987.77, 1174.66, 1567.98];
             notes.forEach((freq, idx) => {
                 const noteTime = now + idx * 0.065;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
-                osc.type = "triangle";
+                osc.type = this.horrorLevel > 0 ? "sine" : "triangle";
                 osc.frequency.setValueAtTime(freq, noteTime);
                 gain.gain.setValueAtTime(0.16, noteTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, noteTime + 0.4);
+                gain.gain.exponentialRampToValueAtTime(0.001, noteTime + 0.42);
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start(noteTime);
@@ -733,12 +916,14 @@
         playDoorUnlocked() {
             if (this.muted || !this.ctx) return;
             const now = this.ctx.currentTime;
-            const notes = [392.00, 523.25, 659.25, 783.99];
+            const notes = this.horrorLevel > 0
+                ? [220.00, 261.63, 311.13, 440.00]
+                : [392.00, 523.25, 659.25, 783.99];
             notes.forEach((freq, idx) => {
                 const t = now + idx * 0.12;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
-                osc.type = "sine";
+                osc.type = this.horrorLevel > 0 ? "triangle" : "sine";
                 osc.frequency.setValueAtTime(freq, t);
                 gain.gain.setValueAtTime(0.2, t);
                 gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
@@ -749,9 +934,126 @@
             });
         }
 
+        playWarmHug() {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const notes = [523.25, 659.25, 783.99];
+            notes.forEach((freq, idx) => {
+                const t = now + idx * 0.08;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(0.16, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.38);
+            });
+        }
+
+        playBonusKeySpawn() {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            // Ominous tolling bell + descending dread chord
+            [110.0, 155.56, 220.0, 311.13].forEach((freq, idx) => {
+                const t = now + idx * 0.09;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = idx % 2 === 0 ? "sawtooth" : "triangle";
+                osc.frequency.setValueAtTime(freq, t);
+                osc.frequency.exponentialRampToValueAtTime(freq * 0.85, t + 1.1);
+                gain.gain.setValueAtTime(0.12, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + 1.2);
+            });
+        }
+
+        playRandomJumpscare(variant = 0) {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const sets = [
+                [185.0, 196.0, 392.0, 554.37, 830.61],
+                [130.81, 138.59, 277.18, 523.25, 739.99],
+                [98.0, 146.83, 207.65, 440.0, 622.25],
+                [220.0, 233.08, 466.16, 659.25, 932.33]
+            ];
+            const freqs = sets[variant % sets.length];
+            freqs.forEach((f, idx) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = idx % 2 === 0 ? "sawtooth" : "square";
+                osc.frequency.setValueAtTime(f, now);
+                osc.frequency.exponentialRampToValueAtTime(f * (variant % 2 === 0 ? 1.35 : 0.65), now + 0.42);
+                gain.gain.setValueAtTime(0.09, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            });
+
+            const noiseBuf = this.getNoiseBuffer();
+            if (noiseBuf) {
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = noiseBuf;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = "bandpass";
+                filter.frequency.setValueAtTime(1400 + (variant * 300), now);
+                const nGain = this.ctx.createGain();
+                nGain.gain.setValueAtTime(0.28, now);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+                noise.connect(filter);
+                filter.connect(nGain);
+                nGain.connect(this.ctx.destination);
+                noise.start(now);
+                noise.stop(now + 0.42);
+            }
+        }
+
         playJumpscare() {
             if (this.muted || !this.ctx) return;
             const now = this.ctx.currentTime;
+            if (this.horrorLevel > 0) {
+                // Dissonant horror sting + filtered noise burst
+                const stingFreqs = [146.83, 155.56, 293.66, 415.30, 622.25];
+                stingFreqs.forEach((freq) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = "sawtooth";
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.65);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.72);
+                });
+
+                const noiseBuf = this.getNoiseBuffer();
+                if (noiseBuf) {
+                    const noise = this.ctx.createBufferSource();
+                    noise.buffer = noiseBuf;
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = "bandpass";
+                    filter.frequency.setValueAtTime(900, now);
+                    const nGain = this.ctx.createGain();
+                    nGain.gain.setValueAtTime(0.26, now);
+                    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                    noise.connect(filter);
+                    filter.connect(nGain);
+                    nGain.connect(this.ctx.destination);
+                    noise.start(now);
+                    noise.stop(now + 0.5);
+                }
+                return;
+            }
+
             // Cute playful "Gotcha Hug!" melody instead of scary jumpscare
             const notes = [659.25, 587.33, 523.25, 659.25, 523.25];
             notes.forEach((freq, idx) => {
@@ -887,6 +1189,154 @@
             ctx.fillStyle = "rgba(159, 46, 52, 0.45)";
             ctx.fillRect(0, 244, 256, 2);
 
+            return cvs;
+        }
+
+        static createHorrorWallTexture(intensity = 1) {
+            // Base vintage striped wallpaper
+            const cvs = TextureGenerator.createWallTexture();
+            const ctx = cvs.getContext("2d");
+
+            // Aged grim wash over wallpaper so blood splatters stand out darkly
+            ctx.fillStyle = intensity > 1 ? "rgba(22, 6, 10, 0.34)" : "rgba(32, 10, 14, 0.22)";
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Deterministic pseudo-random helper for consistent curated blood splatters
+            let seed = intensity > 1 ? 9137 : 4821;
+            const rand = () => {
+                seed = (seed * 1664525 + 1013904223) >>> 0;
+                return seed / 4294967296;
+            };
+
+            const drawBloodDrip = (x, yStart, length, width, alpha) => {
+                const grad = ctx.createLinearGradient(x, yStart, x, yStart + length);
+                grad.addColorStop(0, `rgba(115, 6, 16, ${alpha})`);
+                grad.addColorStop(0.7, `rgba(82, 4, 12, ${alpha * 0.9})`);
+                grad.addColorStop(1, `rgba(52, 2, 8, ${alpha})`);
+                ctx.fillStyle = grad;
+
+                ctx.beginPath();
+                ctx.moveTo(x - width * 0.5, yStart);
+                ctx.lineTo(x + width * 0.5, yStart);
+                ctx.lineTo(x + width * 0.35, yStart + length);
+                ctx.arc(x, yStart + length, width * 0.48, 0, Math.PI * 2);
+                ctx.fill();
+            };
+
+            const drawBloodSplatter = (cx, cy, radius, droplets) => {
+                // Main irregular crimson blotch
+                ctx.fillStyle = "rgba(110, 7, 17, 0.88)";
+                ctx.beginPath();
+                const points = 12;
+                for (let i = 0; i <= points; i++) {
+                    const ang = (i / points) * Math.PI * 2;
+                    const r = radius * (0.65 + rand() * 0.55);
+                    const px = cx + Math.cos(ang) * r;
+                    const py = cy + Math.sin(ang) * r;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                // Darker dried clot core
+                ctx.fillStyle = "rgba(56, 2, 9, 0.78)";
+                ctx.beginPath();
+                ctx.arc(cx + (rand() - 0.5) * radius * 0.3, cy + (rand() - 0.5) * radius * 0.3, radius * 0.42, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Radiating small spray droplets
+                for (let d = 0; d < droplets; d++) {
+                    const ang = rand() * Math.PI * 2;
+                    const dist = radius * (1.05 + rand() * 1.45);
+                    const dx = cx + Math.cos(ang) * dist;
+                    const dy = cy + Math.sin(ang) * dist;
+                    const dr = 1.4 + rand() * 3.6;
+                    ctx.fillStyle = rand() > 0.4 ? "rgba(128, 10, 22, 0.85)" : "rgba(68, 4, 12, 0.8)";
+                    ctx.beginPath();
+                    ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Dripping streaks below the splatter
+                const numDrips = 2 + Math.floor(rand() * 3);
+                for (let k = 0; k < numDrips; k++) {
+                    const dx = cx + (rand() - 0.5) * radius * 1.1;
+                    const dLen = 20 + rand() * (55 * intensity);
+                    drawBloodDrip(dx, cy + radius * 0.4, dLen, 2.5 + rand() * 3.5, 0.85);
+                }
+            };
+
+            // Top molding blood drips
+            const topDrips = intensity > 1 ? 16 : 10;
+            for (let i = 0; i < topDrips; i++) {
+                const x = 10 + rand() * 236;
+                const len = 18 + rand() * (85 * intensity);
+                drawBloodDrip(x, 4, len, 2.2 + rand() * 4.2, 0.86);
+            }
+
+            // Main splatters on wall
+            drawBloodSplatter(62, 92, 18 * Math.min(intensity, 1.25), 14);
+            drawBloodSplatter(178, 134, 22 * Math.min(intensity, 1.25), 18);
+            drawBloodSplatter(116, 198, 15 * Math.min(intensity, 1.2), 12);
+            if (intensity > 1) {
+                drawBloodSplatter(212, 68, 19, 16);
+                drawBloodSplatter(38, 186, 17, 14);
+            }
+
+            // Smeared claw/hand drag marks
+            ctx.strokeStyle = "rgba(88, 6, 14, 0.72)";
+            ctx.lineCap = "round";
+            for (let s = 0; s < (intensity > 1 ? 6 : 4); s++) {
+                const sx = 35 + s * 14 + rand() * 6;
+                const sy = 105 + rand() * 25;
+                ctx.lineWidth = 2.6 + rand() * 2;
+                ctx.beginPath();
+                ctx.moveTo(sx, sy);
+                ctx.quadraticCurveTo(sx + 8, sy + 28, sx + 3, sy + 52 + rand() * 20);
+                ctx.stroke();
+            }
+
+            // Darker top & bottom grime gradient
+            const topShade = ctx.createLinearGradient(0, 0, 0, 48);
+            topShade.addColorStop(0, "rgba(10, 2, 4, 0.55)");
+            topShade.addColorStop(1, "rgba(10, 2, 4, 0)");
+            ctx.fillStyle = topShade;
+            ctx.fillRect(0, 0, 256, 48);
+
+            const botShade = ctx.createLinearGradient(0, 200, 0, 256);
+            botShade.addColorStop(0, "rgba(10, 2, 4, 0)");
+            botShade.addColorStop(1, "rgba(10, 2, 4, 0.62)");
+            ctx.fillStyle = botShade;
+            ctx.fillRect(0, 200, 256, 56);
+
+            return cvs;
+        }
+
+        static createHorrorFloorTexture() {
+            const cvs = TextureGenerator.createFloorTexture();
+            const ctx = cvs.getContext("2d");
+            ctx.fillStyle = "rgba(16, 5, 8, 0.42)";
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Dried blood stains on floor planks
+            ctx.fillStyle = "rgba(85, 6, 14, 0.62)";
+            [[72, 92, 18], [186, 174, 22], [134, 52, 12]].forEach(([x, y, r]) => {
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(x + r * 0.8, y + r * 0.4, r * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            return cvs;
+        }
+
+        static createHorrorCeilingTexture() {
+            const cvs = TextureGenerator.createCeilingTexture();
+            const ctx = cvs.getContext("2d");
+            ctx.fillStyle = "rgba(12, 4, 6, 0.52)";
+            ctx.fillRect(0, 0, 256, 256);
             return cvs;
         }
 
@@ -1167,8 +1617,12 @@
         initTextures() {
             this.textures = {
                 wall: this.createGLTexture(TextureGenerator.createWallTexture()),
+                wallHard: this.createGLTexture(TextureGenerator.createHorrorWallTexture(1)),
+                wallVeryHard: this.createGLTexture(TextureGenerator.createHorrorWallTexture(2.2)),
                 floor: this.createGLTexture(TextureGenerator.createFloorTexture()),
+                floorHorror: this.createGLTexture(TextureGenerator.createHorrorFloorTexture()),
                 ceiling: this.createGLTexture(TextureGenerator.createCeilingTexture()),
+                ceilingHorror: this.createGLTexture(TextureGenerator.createHorrorCeilingTexture()),
                 door: this.createGLTexture(TextureGenerator.createDoorTexture()),
                 monster: this.createGLTexture(TextureGenerator.createMonsterTexture())
             };
@@ -1375,7 +1829,7 @@
             this.ceilMesh = createVBO(ceilVerts, ceilInds);
         }
 
-        beginFrame(cameraPos, cameraYaw, lightFlicker) {
+        beginFrame(cameraPos, cameraYaw, lightFlicker, diffConfig = DIFFICULTY_CONFIGS.normal) {
             const gl = this.gl;
             this.resize();
 
@@ -1383,8 +1837,7 @@
             gl.depthFunc(gl.LEQUAL);
             gl.disable(gl.CULL_FACE);
 
-            // Cozy dim rosewood background color (not overly bright)
-            gl.clearColor(0.14, 0.09, 0.10, 1.0);
+            gl.clearColor(diffConfig.clearColor[0], diffConfig.clearColor[1], diffConfig.clearColor[2], 1.0);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
             gl.useProgram(this.program);
@@ -1402,15 +1855,14 @@
             const torchY = cameraPos.y + 0.15;
             const torchZ = cameraPos.z - Math.cos(cameraYaw) * 0.4;
 
-            // Balanced, cozy indoor lamp illumination (preserves true dusty-pink & cream wallpaper colors without glare)
-            const lightIntensity = 0.82 + lightFlicker * 0.12;
+            const lightIntensity = Math.max(0.10, diffConfig.lightBase + lightFlicker * diffConfig.flickerAmp * 2.0);
             gl.uniform3f(this.uniforms.cameraPos, cameraPos.x, cameraPos.y, cameraPos.z);
             gl.uniform3f(this.uniforms.lightPos, torchX, torchY, torchZ);
-            gl.uniform3f(this.uniforms.lightColor, 0.96, 0.88, 0.84);
+            gl.uniform3f(this.uniforms.lightColor, diffConfig.lightColor[0], diffConfig.lightColor[1], diffConfig.lightColor[2]);
             gl.uniform1f(this.uniforms.lightIntensity, lightIntensity);
-            gl.uniform3f(this.uniforms.ambientColor, 0.30, 0.25, 0.26);
-            gl.uniform3f(this.uniforms.fogColor, 0.14, 0.09, 0.10);
-            gl.uniform1f(this.uniforms.fogDensity, 0.038);
+            gl.uniform3f(this.uniforms.ambientColor, diffConfig.ambientColor[0], diffConfig.ambientColor[1], diffConfig.ambientColor[2]);
+            gl.uniform3f(this.uniforms.fogColor, diffConfig.fogColor[0], diffConfig.fogColor[1], diffConfig.fogColor[2]);
+            gl.uniform1f(this.uniforms.fogDensity, diffConfig.fogDensity);
         }
 
         drawMesh(mesh, texture, modelMatrix, tint = [1, 1, 1, 1], emissive = 0.0) {
@@ -1444,7 +1896,7 @@
         /**
          * Renders "Berry si Beruang Pink" — Cute 3D Pink Teddy Bear!
          */
-        drawMonster(monster, time) {
+        drawMonster(monster, time, diffConfig = DIFFICULTY_CONFIGS.normal) {
             const baseMat = Mat4.create();
             Mat4.identity(baseMat);
             Mat4.translate(baseMat, baseMat, [monster.curX, monster.curY, monster.curZ]);
@@ -1452,7 +1904,8 @@
 
             const isChasing = monster.state === "CHASE";
             const isFrozen = cheatState.freezeBear;
-            const walkSpeed = isChasing ? 8.5 : 4.5;
+            const isHorror = diffConfig.horrorLevel > 0;
+            const walkSpeed = isChasing ? (isHorror ? 10.5 : 8.5) : (isHorror ? 5.6 : 4.5);
             const legSwing = isFrozen ? 0 : Math.sin(time * walkSpeed) * 0.42;
             const bodyBob = isFrozen ? 0 : Math.abs(Math.cos(time * walkSpeed)) * 0.11;
             const headTilt = isFrozen ? 0 : Math.sin(time * (walkSpeed * 0.5)) * 0.08;
@@ -1469,13 +1922,20 @@
                 this.drawMesh(this.cubeMesh, this.textures.monster, m, tint, emissive);
             };
 
-            const mainPink = [1.0, 0.58, 0.78, 1];
-            const creamPink = [1.0, 0.90, 0.95, 1];
-            const blushPink = [1.0, 0.25, 0.55, 1];
-            const darkEye = [0.16, 0.07, 0.14, 1];
-            const pureWhite = [1.0, 1.0, 1.0, 1];
-            const ribbonBlue = [0.22, 0.82, 1.0, 1];
-            const ribbonGold = [1.0, 0.85, 0.2, 1];
+            const mainPink = diffConfig.horrorLevel === 2
+                ? [0.56, 0.15, 0.28, 1]
+                : (isHorror ? [0.85, 0.35, 0.52, 1] : [1.0, 0.58, 0.78, 1]);
+            const creamPink = diffConfig.horrorLevel === 2
+                ? [0.74, 0.56, 0.60, 1]
+                : (isHorror ? [0.88, 0.72, 0.76, 1] : [1.0, 0.90, 0.95, 1]);
+            const blushPink = diffConfig.horrorLevel === 2
+                ? [0.68, 0.02, 0.08, 1]
+                : (isHorror ? [0.78, 0.05, 0.14, 1] : [1.0, 0.25, 0.55, 1]);
+            const darkEye = isHorror ? [0.98, 0.04, 0.12, 1] : [0.16, 0.07, 0.14, 1];
+            const eyeEmissive = diffConfig.horrorLevel === 2 ? 1.0 : (isHorror ? (isChasing ? 0.95 : 0.65) : 0.1);
+            const sparkleColor = diffConfig.horrorLevel === 2 ? [1.0, 0.25, 0.25, 1] : (isHorror ? [1.0, 0.55, 0.55, 1] : [1.0, 1.0, 1.0, 1]);
+            const ribbonBlue = isHorror ? [0.42, 0.08, 0.16, 1] : [0.22, 0.82, 1.0, 1];
+            const ribbonGold = isHorror ? [0.85, 0.20, 0.24, 1] : [1.0, 0.85, 0.2, 1];
 
             // 1. Chubby Teddy Bear Belly / Torso
             drawBox([0, 1.18, 0], [1.08, 1.15, 0.88], [0, 0, 0], mainPink, 0.08);
@@ -1503,12 +1963,12 @@
             // Cute Happy Smile Mouth under nose
             drawBox([0, 1.94, 0.60], [0.18, 0.05, 0.08], [0, 0, headTilt], blushPink, 0.25);
 
-            // 6. Big Kawaii Shiny Eyes + White Eye Sparkles
-            drawBox([-0.24, 2.23, 0.46], [0.14, 0.17, 0.10], [0, 0, 0], darkEye, 0.1);
-            drawBox([-0.27, 2.27, 0.51], [0.06, 0.06, 0.06], [0, 0, 0], pureWhite, 0.95);
+            // 6. Big Kawaii Shiny Eyes + White Eye Sparkles (or glowing red eyes in Horror mode)
+            drawBox([-0.24, 2.23, 0.46], [0.14, 0.17, 0.10], [0, 0, 0], darkEye, eyeEmissive);
+            drawBox([-0.27, 2.27, 0.51], [0.06, 0.06, 0.06], [0, 0, 0], sparkleColor, 0.95);
 
-            drawBox([0.24, 2.23, 0.46], [0.14, 0.17, 0.10], [0, 0, 0], darkEye, 0.1);
-            drawBox([0.21, 2.27, 0.51], [0.06, 0.06, 0.06], [0, 0, 0], pureWhite, 0.95);
+            drawBox([0.24, 2.23, 0.46], [0.14, 0.17, 0.10], [0, 0, 0], darkEye, eyeEmissive);
+            drawBox([0.21, 2.27, 0.51], [0.06, 0.06, 0.06], [0, 0, 0], sparkleColor, 0.95);
 
             // 7. Rosy Blushing Cheeks
             const cheekGlow = isChasing ? 0.65 : 0.38;
@@ -1548,7 +2008,7 @@
             this.drawMesh(this.keyMesh, this.textures.wall, m, key.color, 0.85);
         }
 
-        drawExitGate(gate, time, keysCount) {
+        drawExitGate(gate, time, keysCount, keysRequired = 3) {
             const m = Mat4.create();
             Mat4.identity(m);
             Mat4.translate(m, m, [gate.x, gate.y, gate.z]);
@@ -1585,16 +2045,19 @@
             const socketColors = [
                 [0.1, 0.9, 0.5, 1],
                 [1.0, 0.78, 0.1, 1],
-                [1.0, 0.25, 0.65, 1]
+                [1.0, 0.25, 0.65, 1],
+                [1.0, 0.08, 0.16, 1]
             ];
 
-            for (let i = 0; i < 3; i++) {
+            const startX = keysRequired === 2 ? -0.45 : (keysRequired === 4 ? -0.9 : -0.8);
+            const spacing = keysRequired === 2 ? 0.9 : (keysRequired === 4 ? 0.6 : 0.8);
+            for (let i = 0; i < keysRequired; i++) {
                 const sM = Mat4.create();
-                Mat4.translate(sM, m, [-0.8 + i * 0.8, 2.9, 0.28]);
+                Mat4.translate(sM, m, [startX + i * spacing, 2.9, 0.28]);
                 Mat4.scale(sM, sM, [0.24, 0.24, 0.12]);
                 const isLit = i < keysCount;
                 const emissive = isLit ? 1.0 + Math.sin(time * 4 + i) * 0.3 : 0.2;
-                const col = isLit ? socketColors[i] : [0.75, 0.75, 0.8, 1];
+                const col = isLit ? (socketColors[i] || socketColors[3]) : [0.75, 0.75, 0.8, 1];
                 this.drawMesh(this.cubeMesh, this.textures.wall, sM, col, emissive);
             }
         }
@@ -1604,10 +2067,11 @@
     // 6. PROCEDURAL MAZE GENERATOR
     // ==========================================
     class DungeonMaze {
-        constructor(rows = 21, cols = 21, tileSize = 3.6) {
+        constructor(rows = 21, cols = 21, tileSize = 3.6, keysRequired = 3) {
             this.rows = rows % 2 === 0 ? rows + 1 : rows;
             this.cols = cols % 2 === 0 ? cols + 1 : cols;
             this.tileSize = tileSize;
+            this.keysRequired = keysRequired;
             this.grid = [];
             this.explored = [];
             this.generate();
@@ -1700,7 +2164,7 @@
             ];
 
             this.keys = [];
-            keyQuadrants.forEach((quad, idx) => {
+            keyQuadrants.slice(0, this.keysRequired).forEach((quad, idx) => {
                 const candidates = openCells.filter(cell =>
                     cell.r >= quad.minR && cell.r <= quad.maxR &&
                     cell.c >= quad.minC && cell.c <= quad.maxC &&
@@ -1808,8 +2272,9 @@
     // 7. CUTE PINK BEAR AI CONTROLLER
     // ==========================================
     class MonsterAI {
-        constructor(maze) {
+        constructor(maze, diffConfig = DIFFICULTY_CONFIGS.normal) {
             this.maze = maze;
+            this.diffConfig = diffConfig;
             this.r = maze.monsterSpawn.r;
             this.c = maze.monsterSpawn.c;
             this.facing = DIR_SOUTH;
@@ -1824,10 +2289,11 @@
             this.curYaw = this.prevYaw;
 
             this.state = "DORMANT";
-            this.stateTimer = 5.0;
+            this.stateTimer = diffConfig.relentlessChase ? 3.5 : 5.0;
             this.stepCooldown = 0.8;
             this.currentPath = [];
             this.roarCooldown = 0;
+            this.hugCooldown = 0;
             this.lostSightTimer = 0;
             this.hasLOS = false;
             this.lastSeenR = this.r;
@@ -1835,7 +2301,7 @@
 
             this.isAnimating = false;
             this.animProgress = 1.0;
-            this.animDuration = 0.32;
+            this.animDuration = diffConfig.patrolAnim;
         }
 
         update(dt, player) {
@@ -1845,6 +2311,7 @@
             }
 
             if (this.roarCooldown > 0) this.roarCooldown -= dt;
+            if (this.hugCooldown > 0) this.hugCooldown -= dt;
 
             if (this.isAnimating) {
                 this.animProgress = Math.min(1.0, this.animProgress + dt / this.animDuration);
@@ -1874,20 +2341,24 @@
 
             const isInvisible = cheatState.invisible;
             const distTiles = Math.hypot(player.r - this.r, player.c - this.c);
-            const hasLOS = !isInvisible && distTiles < 12 && this.maze.hasLineOfSight(this.r, this.c, player.r, player.c);
+            const hasLOS = !isInvisible && distTiles < this.diffConfig.losRange && this.maze.hasLineOfSight(this.r, this.c, player.r, player.c);
             const canHear = !isInvisible && distTiles < 6.0 && player.isMoving;
             this.hasLOS = hasLOS;
 
             switch (this.state) {
                 case "DORMANT":
                     this.stateTimer -= dt;
-                    if (this.stateTimer <= 0 || canHear || hasLOS) {
-                        this.state = "PATROL";
+                    if (this.hugCooldown <= 0 && (this.stateTimer <= 0 || canHear || hasLOS)) {
+                        if (this.diffConfig.relentlessChase && !isInvisible) {
+                            this.triggerChase(player, distTiles);
+                        } else {
+                            this.state = "PATROL";
+                        }
                     }
                     break;
 
                 case "PATROL":
-                    if (hasLOS) {
+                    if (hasLOS || (this.diffConfig.relentlessChase && !isInvisible)) {
                         this.triggerChase(player, distTiles);
                     } else if (canHear) {
                         this.state = "SUSPICIOUS";
@@ -1898,7 +2369,7 @@
                     break;
 
                 case "SUSPICIOUS":
-                    if (hasLOS) {
+                    if (hasLOS || (this.diffConfig.relentlessChase && !isInvisible)) {
                         this.triggerChase(player, distTiles);
                     } else if (this.currentPath.length === 0) {
                         this.state = "SEARCH";
@@ -1915,7 +2386,13 @@
                         break;
                     }
 
-                    if (hasLOS) {
+                    if (this.diffConfig.relentlessChase) {
+                        // In Very Hard, Berry relentlessly hunts player regardless of distance or line of sight
+                        this.lostSightTimer = 0;
+                        this.lastSeenR = player.r;
+                        this.lastSeenC = player.c;
+                        this.currentPath = this.maze.findPath(this.r, this.c, player.r, player.c);
+                    } else if (hasLOS) {
                         this.lostSightTimer = 0;
                         this.lastSeenR = player.r;
                         this.lastSeenC = player.c;
@@ -1934,7 +2411,7 @@
 
                 case "SEARCH":
                     this.stateTimer -= dt;
-                    if (hasLOS) {
+                    if (hasLOS || (this.diffConfig.relentlessChase && !isInvisible)) {
                         this.triggerChase(player, distTiles);
                     } else if (this.stateTimer <= 0) {
                         this.state = "PATROL";
@@ -1943,8 +2420,7 @@
             }
 
             this.stepCooldown -= dt;
-            // Slower, fairer bear movement speed
-            const stepInterval = (this.state === "CHASE") ? 0.65 : 1.05;
+            const stepInterval = (this.state === "CHASE") ? this.diffConfig.chaseStep : this.diffConfig.patrolStep;
 
             if (this.state !== "DORMANT" && this.stepCooldown <= 0 && !this.isAnimating) {
                 this.stepCooldown = stepInterval;
@@ -1975,7 +2451,7 @@
 
                 this.isAnimating = true;
                 this.animProgress = 0;
-                this.animDuration = (this.state === "CHASE") ? 0.32 : 0.48;
+                this.animDuration = (this.state === "CHASE") ? this.diffConfig.chaseAnim : this.diffConfig.patrolAnim;
 
                 const angleDiff = DIR_ANGLES[this.facing] - DIR_ANGLES[player.facing];
                 audio.playMonsterFootstep(distTiles, angleDiff);
@@ -2215,6 +2691,8 @@
             this.player = null;
 
             this.state = "START";
+            this.difficulty = "normal";
+            this.diffConfig = DIFFICULTY_CONFIGS.normal;
             this.keysCollected = 0;
             this.survivalSeconds = 0;
             this.survivalInterval = null;
@@ -2224,20 +2702,144 @@
             this.heartbeatTimer = 0;
             this.currentBPM = 72;
             this.isCheatModalOpen = false;
+            this.bonusKeySpawned = false;
+            this.randomJumpscareTimer = 10.0;
+            this.jumpscareHideTimeout = null;
+            this.lastJumpscareVariant = -1;
 
-            this.bestTime = localStorage.getItem(BEST_TIME_KEY) || null;
+            this.bestTime = localStorage.getItem(`${BEST_TIME_KEY}_${this.difficulty}`) || null;
             this.initEvents();
-
+            this.setDifficulty("normal", false);
             this.buildDungeon();
+        }
+
+        setDifficulty(diffId, rebuild = false) {
+            if (!DIFFICULTY_CONFIGS[diffId]) return;
+            this.difficulty = diffId;
+            this.diffConfig = DIFFICULTY_CONFIGS[diffId];
+            this.bonusKeySpawned = false;
+            this.bestTime = localStorage.getItem(`${BEST_TIME_KEY}_${this.difficulty}`) || null;
+            audio.setDifficulty(this.difficulty);
+
+            diffCards.forEach((card) => {
+                const isSelected = card.dataset.difficulty === diffId;
+                card.classList.toggle("active", isSelected);
+                card.setAttribute("aria-checked", isSelected ? "true" : "false");
+            });
+
+            if (hudDifficultyBtn) {
+                hudDifficultyBtn.textContent = this.diffConfig.label;
+                hudDifficultyBtn.className = `diff-pill ${diffId}`;
+            }
+
+            if (missionStep1 && missionStep2 && missionStep3) {
+                if (diffId === "easy") {
+                    missionStep1.innerHTML = "<strong>Cari 2 Kunci Pelangi</strong>: Kunci Mint dan Madu di sudut labirin.";
+                    missionStep2.innerHTML = "<strong>Pelukan Hangat Berry</strong>: Jika tertangkap, Berry hanya memelukmu (tidak mati!).";
+                    missionStep3.innerHTML = "<strong>Buka Pintu Kejutan Pelangi</strong> setelah kedua kunci berhasil terkumpul!";
+                } else if (diffId === "hard") {
+                    missionStep1.innerHTML = "<strong>Cari 3 Kunci Pelangi</strong> di koridor berdinding bercak darah yang mulai gelap.";
+                    missionStep2.innerHTML = "<strong>Berry Lebih Cepat &amp; Seram</strong>: Sudut peta tertutup bayangan gelap!";
+                    missionStep3.innerHTML = "<strong>Buka Pintu Kejutan</strong> dengan ketiga kunci sebelum tertangkap!";
+                } else if (diffId === "veryhard") {
+                    missionStep1.innerHTML = "<strong>Cari 3 + 1 Kunci Terkutuk</strong> di tengah kegelapan pekat &amp; bercak darah.";
+                    missionStep2.innerHTML = "<strong>Kejar Tanpa Henti &amp; Jumpscare Acak</strong>: Berry terus memburu &amp; jantung berpacu kencang!";
+                    missionStep3.innerHTML = "<strong>Ambil Kunci Tambahan ke-4</strong> setelah 3 kunci didapat untuk kabur!";
+                } else {
+                    missionStep1.innerHTML = "<strong>Cari 3 Kunci Pelangi</strong>: Kunci Mint, Madu, dan Stroberi di sudut labirin.";
+                    missionStep2.innerHTML = "<strong>Main Petak Umpet</strong>: Jangan sampai tertangkap pelukan Berry si Beruang Pink!";
+                    missionStep3.innerHTML = "<strong>Buka Pintu Kejutan Pelangi</strong> setelah ketiga kunci berhasil terkumpul!";
+                }
+            }
+
+            if (minimapOverlay) {
+                minimapOverlay.classList.toggle("horror-mode", this.diffConfig.horrorLevel > 0);
+            }
+            if (radarBox) {
+                radarBox.classList.toggle("horror-frame", diffId === "hard");
+                radarBox.classList.toggle("veryhard-frame", diffId === "veryhard");
+            }
+
+            this.updateKeysUI();
+            if (rebuild) {
+                this.buildDungeon();
+                this.drawPersonaRadar();
+            }
+        }
+
+        openDifficultyMenu() {
+            if (this.survivalInterval) {
+                clearInterval(this.survivalInterval);
+                this.survivalInterval = null;
+            }
+            this.clearJumpscare();
+            this.state = "START";
+            this.hideAllModals();
+            this.closeCheatModals();
+            startScreen.classList.remove("hidden");
+        }
+
+        getRequiredKeysCount() {
+            if (this.diffConfig.bonusKeyAfterThree && this.bonusKeySpawned) {
+                return 4;
+            }
+            return this.diffConfig.keysRequired;
+        }
+
+        spawnBonusKey(silent = false) {
+            if (!this.maze || this.bonusKeySpawned) return;
+            const gate = this.maze.exitGate;
+            const occupied = new Set(this.maze.keys.map((k) => `${k.r},${k.c}`));
+            occupied.add(`${gate.r},${gate.c}`);
+            if (this.player) occupied.add(`${this.player.r},${this.player.c}`);
+
+            const candidates = [];
+            for (let r = 1; r < this.maze.rows - 1; r++) {
+                for (let c = 1; c < this.maze.cols - 1; c++) {
+                    if (this.maze.grid[r][c] === 0 && !occupied.has(`${r},${c}`)) {
+                        const dist = this.player ? Math.hypot(r - this.player.r, c - this.player.c) : 0;
+                        candidates.push({ r, c, dist });
+                    }
+                }
+            }
+
+            if (candidates.length === 0) return;
+            candidates.sort((a, b) => b.dist - a.dist);
+            const poolSize = Math.min(6, candidates.length);
+            const picked = candidates[Math.floor(Math.random() * poolSize)];
+
+            this.maze.keys.push({
+                id: 4,
+                name: "Kunci Terkutuk (Darah)",
+                color: [1.0, 0.08, 0.16, 1],
+                r: picked.r,
+                c: picked.c,
+                x: picked.c * this.maze.tileSize + this.maze.tileSize / 2,
+                y: 1.0,
+                z: picked.r * this.maze.tileSize + this.maze.tileSize / 2,
+                collected: false
+            });
+
+            this.bonusKeySpawned = true;
+            this.updateKeysUI();
+            this.drawPersonaRadar();
+
+            if (!silent) {
+                audio.playBonusKeySpawn();
+                this.showToast("🩸 3 Kunci terkumpul... MUNCUL 1 KUNCI TAMBAHAN TERKUTUK! Ambil Kunci ke-4 untuk menang!");
+            }
         }
 
         buildDungeon() {
             if (this.player && this.player.destroy) {
                 this.player.destroy();
             }
-            this.maze = new DungeonMaze(21, 21, 3.6);
+            this.clearJumpscare();
+            this.bonusKeySpawned = false;
+            this.randomJumpscareTimer = 9 + Math.random() * 9;
+            this.maze = new DungeonMaze(21, 21, 3.6, this.diffConfig.keysRequired);
             this.renderer.buildMazeBuffers(this.maze);
-            this.monster = new MonsterAI(this.maze);
+            this.monster = new MonsterAI(this.maze, this.diffConfig);
             this.player = new PlayerController(this.maze, () => this.isCheatModalOpen || this.state !== "PLAYING");
             this.keysCollected = 0;
             this.updateKeysUI();
@@ -2263,14 +2865,25 @@
         startNewGame() {
             audio.init();
             audio.resume();
+            audio.setDifficulty(this.difficulty);
 
             this.buildDungeon();
             this.survivalSeconds = 0;
+            survivalTimerEl.textContent = "00:00";
             this.state = "PLAYING";
 
             this.hideAllModals();
             this.closeCheatModals();
-            this.showToast("🧸 Ayo Main Petak Umpet! Kumpulkan 3 Kunci Pelangi!");
+
+            if (this.difficulty === "easy") {
+                this.showToast("🌸 Mode Easy: Kumpulkan 2 Kunci Pelangi! Berry hanya memeluk!");
+            } else if (this.difficulty === "hard") {
+                this.showToast("🩸 Mode Hard: Dinding berdarah & lorong gelap... Berry lebih cepat!");
+            } else if (this.difficulty === "veryhard") {
+                this.showToast("💀 Mode Very Hard: Kegelapan pekat, kejar tanpa henti, & 3+1 Kunci Terkutuk!");
+            } else {
+                this.showToast("🧸 Ayo Main Petak Umpet! Kumpulkan 3 Kunci Pelangi!");
+            }
 
             if (this.survivalInterval) clearInterval(this.survivalInterval);
             this.survivalInterval = setInterval(() => {
@@ -2290,8 +2903,16 @@
             window.addEventListener("keydown", unlockAudio, { once: true });
             window.addEventListener("touchstart", unlockAudio, { once: true });
 
-            document.querySelectorAll("button, .icon-button, .cta-button, .touch-btn, .touch-action-btn").forEach(btn => {
+            document.querySelectorAll("button, .icon-button, .cta-button, .touch-btn, .touch-action-btn, .diff-card").forEach(btn => {
                 btn.addEventListener("mouseenter", () => audio.playButtonHover());
+            });
+
+            diffCards.forEach((card) => {
+                card.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    const chosen = card.dataset.difficulty;
+                    this.setDifficulty(chosen, true);
+                });
             });
 
             startGameBtn.addEventListener("click", () => {
@@ -2310,6 +2931,30 @@
                 audio.playButtonClick();
                 this.startNewGame();
             });
+            if (goChangeDiffBtn) {
+                goChangeDiffBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    this.openDifficultyMenu();
+                });
+            }
+            if (vicChangeDiffBtn) {
+                vicChangeDiffBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    this.openDifficultyMenu();
+                });
+            }
+            if (changeDiffBtn) {
+                changeDiffBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    this.openDifficultyMenu();
+                });
+            }
+            if (hudDifficultyBtn) {
+                hudDifficultyBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
+                    this.openDifficultyMenu();
+                });
+            }
 
             muteButton.addEventListener("click", () => {
                 audio.init();
@@ -2339,7 +2984,7 @@
 
             howToPlayBtn.addEventListener("click", () => {
                 audio.playButtonClick();
-                alert("CARA BERMAIN PINKY BEAR MAZE:\n\n• W (atau Panah Atas) : Maju 1 petak ke depan\n• A (atau Panah Kiri) : Menoleh ke Kiri (90°)\n• D (atau Panah Kanan) : Menoleh ke Kanan (90°)\n• S (atau Panah Bawah) : Putar Balik ke Belakang (180°)\n• M : Buka / Tutup Peta Mini\n• F : Mode Layar Penuh (Fullscreen)\n• Kumpulkan 3 Kunci Pelangi lalu buka Pintu Kejutan sebelum tertangkap pelukan Berry si Beruang Pink!");
+                alert("CARA BERMAIN PINKY BEAR MAZE:\n\n• W (atau Panah Atas) : Maju 1 petak ke depan\n• A (atau Panah Kiri) : Menoleh ke Kiri (90°)\n• D (atau Panah Kanan) : Menoleh ke Kanan (90°)\n• S (atau Panah Bawah) : Putar Balik ke Belakang (180°)\n• M : Buka / Tutup Peta Mini\n• F : Mode Layar Penuh (Fullscreen)\n\nTINGKAT KESULITAN:\n• Easy : Hanya butuh 2 kunci & Berry hanya memeluk (tidak mati)\n• Normal : 3 kunci, petak umpet klasik\n• Hard : Dinding bercak darah, agak gelap, Berry lebih cepat, peta bersudut gelap, audio seram\n• Very Hard : Sangat gelap, bingkai peta sangat gelap, Berry mengejar tanpa henti walau jauh, detak jantung selalu kencang, ada kunci tambahan ke-4 setelah 3 kunci, dan jumpscare acak!");
             });
 
             this.initCheatEvents();
@@ -2377,6 +3022,7 @@
                     this.toggleFullscreen();
                 }
                 if (this.state === "START" && (e.code === "Enter" || e.code === "Space")) {
+                    if (e.target && e.target.classList && e.target.classList.contains("diff-card")) return;
                     audio.playUiConfirm();
                     this.startNewGame();
                 }
@@ -2489,12 +3135,16 @@
             if (cheatGetAllKeysBtn) {
                 cheatGetAllKeysBtn.addEventListener("click", () => {
                     if (!this.maze) return;
+                    if (this.diffConfig.bonusKeyAfterThree && !this.bonusKeySpawned) {
+                        this.spawnBonusKey(true);
+                    }
+                    const req = this.getRequiredKeysCount();
                     this.maze.keys.forEach((k) => { k.collected = true; });
-                    this.keysCollected = 3;
+                    this.keysCollected = req;
                     this.updateKeysUI();
                     audio.playKeyPickup();
                     this.drawPersonaRadar();
-                    this.showToast("🗝️ Cheat: Semua 3 Kunci Pelangi berhasil diambil!");
+                    this.showToast(`🗝️ Cheat: Semua ${req} Kunci berhasil diambil!`);
                 });
             }
 
@@ -2535,8 +3185,11 @@
             if (cheatInstantWinBtn) {
                 cheatInstantWinBtn.addEventListener("click", () => {
                     if (!this.maze) return;
+                    if (this.diffConfig.bonusKeyAfterThree && !this.bonusKeySpawned) {
+                        this.spawnBonusKey(true);
+                    }
                     this.maze.keys.forEach((k) => { k.collected = true; });
-                    this.keysCollected = 3;
+                    this.keysCollected = this.getRequiredKeysCount();
                     this.updateKeysUI();
                     this.closeCheatModals();
                     this.hideAllModals();
@@ -2566,6 +3219,7 @@
         }
 
         openCheatModal() {
+            this.clearJumpscare();
             this.isCheatModalOpen = true;
             if (cheatUnlocked) {
                 if (cheatAuthModal) cheatAuthModal.classList.add("hidden");
@@ -2661,16 +3315,27 @@
         }
 
         updateKeysUI() {
+            const req = this.getRequiredKeysCount();
             keySlot1.classList.toggle("collected", this.keysCollected >= 1);
             keySlot2.classList.toggle("collected", this.keysCollected >= 2);
-            keySlot3.classList.toggle("collected", this.keysCollected >= 3);
-            keysCountLabel.textContent = `KUNCI PELANGI (${this.keysCollected}/3)`;
+            keySlot3.classList.toggle("hidden", req < 3);
+            keySlot3.classList.toggle("collected", req >= 3 && this.keysCollected >= 3);
+            if (keySlot4) {
+                keySlot4.classList.toggle("hidden", !this.bonusKeySpawned);
+                keySlot4.classList.toggle("collected", this.bonusKeySpawned && this.keysCollected >= 4);
+            }
+            keysCountLabel.textContent = this.bonusKeySpawned
+                ? `KUNCI TERKUTUK (${this.keysCollected}/4)`
+                : `KUNCI PELANGI (${this.keysCollected}/${req})`;
         }
 
         updateMonsterStatus(distTiles) {
             monsterTicker.className = "monster-ticker";
-            let statusStr = "🐻 BERRY SI BERUANG PINK SEDANG TIDUR SIANG... ZZZ...";
-            let pillText = "CERIA";
+            const isHorror = this.diffConfig.horrorLevel > 0;
+            let statusStr = isHorror
+                ? "🕯️ BERRY TERDIAM DI BALIK KEGELAPAN LABIRIN..."
+                : "🐻 BERRY SI BERUANG PINK SEDANG TIDUR SIANG... ZZZ...";
+            let pillText = isHorror ? "WASPADA" : "CERIA";
             let pillDanger = false;
             let distText = "JAUH";
 
@@ -2680,41 +3345,62 @@
 
             if (cheatState.freezeBear) {
                 statusStr = "🧊 BERRY SEDANG DIBEKUKAN (CHEAT AKTIF)";
+            } else if (this.monster.hugCooldown > 0 && this.monster.state === "DORMANT") {
+                statusStr = "💖 BERRY SENANG MEMELUKMU HANGAT! AYO LANJUT CARI KUNCI!";
+                pillText = "DIPELUK!";
             } else {
                 switch (this.monster.state) {
                     case "DORMANT":
-                        statusStr = "🐻 BERRY MASIH MENGUAP & BERSIAP MAIN PETAK UMPET...";
+                        statusStr = isHorror
+                            ? "🩸 BERRY MULAI TERBANGUN DI LORONG BERDARAH..."
+                            : "🐻 BERRY MASIH MENGUAP & BERSIAP MAIN PETAK UMPET...";
                         break;
                     case "PATROL":
                         if (distTiles < 7) {
                             monsterTicker.classList.add("approaching");
-                            statusStr = "🐾 TERDENGAR LANGKAH LUCU BERRY MENDEKAT! AYO SEMBUNYI!";
+                            statusStr = isHorror
+                                ? "👣 TERDENGAR LANGKAH BERAT BERRY MENDEKAT DI KEGELAPAN!"
+                                : "🐾 TERDENGAR LANGKAH LUCU BERRY MENDEKAT! AYO SEMBUNYI!";
                             pillText = "HATI-HATI";
                             pillDanger = true;
                         } else {
-                            statusStr = "🎈 BERRY SEDANG JALAN-JALAN MENCARI TEMAN BERMAIN...";
+                            statusStr = isHorror
+                                ? "🩸 SUARA NAPAS BERRY TERDENGAR DARI LORONG JAUH..."
+                                : "🎈 BERRY SEDANG JALAN-JALAN MENCARI TEMAN BERMAIN...";
                         }
                         break;
                     case "SUSPICIOUS":
                         monsterTicker.classList.add("searching");
-                        statusStr = "👂 BERRY MENDENGAR LANGKAHMU! \"EIT, SIAPA DI SANA YA?\"";
+                        statusStr = isHorror
+                            ? "👁️ BERRY MENDENGAR LANGKAHMU DI BALIK DINDING BERDARAH!"
+                            : "👂 BERRY MENDENGAR LANGKAHMU! \"EIT, SIAPA DI SANA YA?\"";
                         pillText = "TERDENGAR!";
                         pillDanger = true;
                         break;
                     case "CHASE":
                         monsterTicker.classList.add("chasing");
-                        if (!this.monster.hasLOS && this.monster.lostSightTimer > 0.1) {
+                        if (this.diffConfig.relentlessChase) {
+                            statusStr = this.bonusKeySpawned
+                                ? "💀 BERRY TERUS MEMBURUMU TANPA HENTI! CARI KUNCI TERKUTUK KE-4!!"
+                                : "💀 BERRY TERUS MEMBURUMU WALAU DARI JAUH! JANGAN BERHENTI LARI!!";
+                        } else if (!this.monster.hasLOS && this.monster.lostSightTimer > 0.1) {
                             const rem = Math.max(0, 3.0 - this.monster.lostSightTimer).toFixed(1);
-                            statusStr = `👀 BERRY TAK MELIHATMU! BERTAHAN SEMBUNYI (${rem}d)...`;
+                            statusStr = isHorror
+                                ? `🫥 BERRY KEHILANGAN JEJAKMU... TETAP SEMBUNYI (${rem}d)!`
+                                : `👀 BERRY TAK MELIHATMU! BERTAHAN SEMBUNYI (${rem}d)...`;
                         } else {
-                            statusStr = "🤗 BERRY MELIHATMU! \"SINIII MAU PELUK!\" · AYO LARI CEPAT!!";
+                            statusStr = isHorror
+                                ? "😱 BERRY MELIHATMU! LARI SEKARANG!!"
+                                : "🤗 BERRY MELIHATMU! \"SINIII MAU PELUK!\" · AYO LARI CEPAT!!";
                         }
                         pillText = "DIKEJAR BERRY!";
                         pillDanger = true;
                         break;
                     case "SEARCH":
                         monsterTicker.classList.add("searching");
-                        statusStr = "🦋 BERRY BINGUNG MENCARIMU... \"KAMU NGUMPET DI MANA YA?\"";
+                        statusStr = isHorror
+                            ? "🕯️ BERRY MENGENDUS DI KEGELAPAN MENCARIMU..."
+                            : "🦋 BERRY BINGUNG MENCARIMU... \"KAMU NGUMPET DI MANA YA?\"";
                         break;
                 }
             }
@@ -2728,17 +3414,26 @@
             if (hudFacingText) hudFacingText.textContent = facingName;
             monsterDistanceText.textContent = distText;
 
-            if (this.monster.state === "CHASE") {
-                this.currentBPM = 145;
+            const normDist = Math.max(0, Math.min(1, distTiles / 16.0));
+            if (this.diffConfig.alwaysFastHeartbeat) {
+                this.currentBPM = this.monster.state === "CHASE"
+                    ? Math.floor(168 + (1.0 - normDist) * 18)
+                    : Math.floor(152 + (1.0 - normDist) * 24);
+            } else if (this.monster.state === "CHASE") {
+                this.currentBPM = isHorror ? 162 : 145;
             } else {
-                const normDist = Math.max(0, Math.min(1, distTiles / 16.0));
-                this.currentBPM = Math.floor(70 + (1.0 - normDist) * 60);
+                this.currentBPM = Math.floor((isHorror ? 82 : 70) + (1.0 - normDist) * 60);
             }
 
             bpmValue.textContent = this.currentBPM;
             heartbeatCard.classList.toggle("danger", this.currentBPM > 110);
 
             vignetteOverlay.className = "vignette-overlay";
+            if (this.difficulty === "hard") {
+                vignetteOverlay.classList.add("mode-hard");
+            } else if (this.difficulty === "veryhard") {
+                vignetteOverlay.classList.add("mode-veryhard");
+            }
             if (this.monster.state === "CHASE") {
                 vignetteOverlay.classList.add("danger-chase");
             } else if (distTiles < 6.0) {
@@ -2806,10 +3501,15 @@
                     if (Math.abs(dr) <= viewRadius && Math.abs(dc) <= viewRadius) {
                         const kx = (dc + viewRadius + 0.5) * tileSize;
                         const ky = (dr + viewRadius + 0.5) * tileSize;
-                        ctx.fillStyle = "#f59e0b";
+                        ctx.fillStyle = k.id === 4 ? "#ef4444" : "#f59e0b";
                         ctx.beginPath();
                         ctx.arc(kx, ky, Math.max(2.5, tileSize * 0.34), 0, Math.PI * 2);
                         ctx.fill();
+                        if (k.id === 4) {
+                            ctx.strokeStyle = "#fde047";
+                            ctx.lineWidth = 1.2;
+                            ctx.stroke();
+                        }
                     }
                 }
             });
@@ -2868,25 +3568,182 @@
             ctx.stroke();
 
             ctx.restore();
+
+            // Dark corner vignette frame on map in Hard / Very Hard modes
+            if (this.diffConfig.mapCornerVignette > 0 && !fullMode) {
+                const cx = w / 2;
+                const cy = h / 2;
+                const maxR = Math.hypot(cx, cy);
+                const isVeryHard = this.difficulty === "veryhard";
+                const innerR = w * (isVeryHard ? 0.14 : 0.29);
+                const outerR = maxR * (isVeryHard ? 0.58 : 0.88);
+
+                const vigGrad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+                vigGrad.addColorStop(0, "rgba(6, 1, 2, 0)");
+                vigGrad.addColorStop(isVeryHard ? 0.42 : 0.55, `rgba(6, 1, 2, ${isVeryHard ? 0.84 : 0.48})`);
+                vigGrad.addColorStop(1, `rgba(2, 0, 1, ${this.diffConfig.mapCornerVignette})`);
+                ctx.fillStyle = vigGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.strokeStyle = isVeryHard ? "rgba(0, 0, 0, 0.99)" : "rgba(12, 3, 6, 0.92)";
+                ctx.lineWidth = isVeryHard ? 24 : 12;
+                ctx.strokeRect(0, 0, w, h);
+            }
+        }
+
+        clearJumpscare() {
+            if (this.jumpscareHideTimeout) {
+                clearTimeout(this.jumpscareHideTimeout);
+                this.jumpscareHideTimeout = null;
+            }
+            if (jumpscareOverlay) {
+                jumpscareOverlay.classList.add("hidden");
+                jumpscareOverlay.classList.remove("jumpscare-invert");
+                jumpscareOverlay.innerHTML = "";
+            }
+            if (canvasWrap) {
+                canvasWrap.classList.remove("jumpscare-shake");
+            }
+        }
+
+        triggerRandomJumpscare() {
+            if (!jumpscareOverlay || this.state !== "PLAYING" || this.isCheatModalOpen) return;
+
+            let variant = Math.floor(Math.random() * 4);
+            if (variant === this.lastJumpscareVariant) {
+                variant = (variant + 1) % 4;
+            }
+            this.lastJumpscareVariant = variant;
+
+            const variants = [
+                {
+                    invert: false,
+                    caption: "DIA MENEMUKANMU!",
+                    svg: `<svg class="jumpscare-svg" viewBox="0 0 260 220" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="52" cy="52" r="34" fill="#4c0519" stroke="#ff1f4c" stroke-width="5"/>
+                        <circle cx="208" cy="52" r="34" fill="#4c0519" stroke="#ff1f4c" stroke-width="5"/>
+                        <ellipse cx="130" cy="118" rx="92" ry="82" fill="#2e030d" stroke="#ff1f4c" stroke-width="5"/>
+                        <ellipse cx="90" cy="96" rx="22" ry="26" fill="#050002"/>
+                        <ellipse cx="170" cy="96" rx="22" ry="26" fill="#050002"/>
+                        <circle cx="90" cy="96" r="10" fill="#ff0826"/>
+                        <circle cx="170" cy="96" r="10" fill="#ff0826"/>
+                        <circle cx="90" cy="96" r="3.5" fill="#fff"/>
+                        <circle cx="170" cy="96" r="3.5" fill="#fff"/>
+                        <ellipse cx="130" cy="136" rx="28" ry="20" fill="#4a101d"/>
+                        <polygon points="122,126 138,126 130,138" fill="#050002"/>
+                        <path d="M84 156 Q130 198 176 156" stroke="#ff0826" stroke-width="6" fill="none"/>
+                        <path d="M96 164 L96 178 M114 170 L114 185 M130 172 L130 188 M146 170 L146 185 M164 164 L164 178" stroke="#ffe4e6" stroke-width="4"/>
+                        <path d="M74 114 L70 156 M186 112 L192 164 M130 165 L127 204" stroke="#b91c1c" stroke-width="6" stroke-linecap="round"/>
+                    </svg>`
+                },
+                {
+                    invert: false,
+                    caption: "JANGAN MENOLEH...",
+                    svg: `<svg class="jumpscare-svg" viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">
+                        <ellipse cx="82" cy="82" rx="34" ry="20" fill="#020001" stroke="#991b1b" stroke-width="3"/>
+                        <ellipse cx="218" cy="82" rx="34" ry="20" fill="#020001" stroke="#991b1b" stroke-width="3"/>
+                        <circle cx="84" cy="82" r="11" fill="#ff0022"/>
+                        <circle cx="216" cy="82" r="11" fill="#ff0022"/>
+                        <circle cx="84" cy="82" r="3" fill="#ffffff"/>
+                        <circle cx="216" cy="82" r="3" fill="#ffffff"/>
+                        <circle cx="145" cy="145" r="7" fill="#dc2626"/>
+                        <circle cx="170" cy="145" r="7" fill="#dc2626"/>
+                        <circle cx="48" cy="148" r="5" fill="#ef4444"/>
+                        <circle cx="64" cy="148" r="5" fill="#ef4444"/>
+                        <circle cx="240" cy="40" r="6" fill="#ef4444"/>
+                        <circle cx="258" cy="40" r="6" fill="#ef4444"/>
+                    </svg>`
+                },
+                {
+                    invert: false,
+                    caption: "LARI!! SEKARANG!!",
+                    svg: `<svg class="jumpscare-svg" viewBox="0 0 280 220" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M30 20 L250 190 M70 14 L268 158 M16 58 L216 208" stroke="#dc2626" stroke-width="14" stroke-linecap="round"/>
+                        <path d="M34 24 L246 186 M74 18 L264 154 M20 62 L212 204" stroke="#450a0a" stroke-width="6" stroke-linecap="round"/>
+                        <circle cx="140" cy="110" r="44" fill="rgba(10,0,2,0.85)" stroke="#ef4444" stroke-width="4"/>
+                        <circle cx="122" cy="102" r="8" fill="#ff0826"/>
+                        <circle cx="158" cy="102" r="8" fill="#ff0826"/>
+                        <path d="M116 128 L128 120 L140 130 L152 120 L164 128" stroke="#fecaca" stroke-width="4" fill="none"/>
+                    </svg>`
+                },
+                {
+                    invert: true,
+                    caption: "MAU PELUK SELAMANYA...",
+                    svg: `<svg class="jumpscare-svg" viewBox="0 0 260 220" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="58" cy="46" r="32" fill="#090104"/>
+                        <circle cx="202" cy="46" r="32" fill="#090104"/>
+                        <circle cx="130" cy="118" r="90" fill="#090104" stroke="#ff0033" stroke-width="6"/>
+                        <polygon points="75,78 112,96 78,108" fill="#ff0033"/>
+                        <polygon points="185,78 148,96 182,108" fill="#ff0033"/>
+                        <circle cx="92" cy="95" r="5" fill="#fff"/>
+                        <circle cx="168" cy="95" r="5" fill="#fff"/>
+                        <path d="M68 140 Q130 206 192 140 Q130 165 68 140 Z" fill="#991b1b" stroke="#fff" stroke-width="3"/>
+                        <path d="M84 146 L94 168 L104 148 L116 172 L130 150 L144 172 L156 148 L166 168 L176 146" stroke="#fff" stroke-width="4" fill="none"/>
+                    </svg>`
+                }
+            ];
+
+            const chosen = variants[variant];
+            this.clearJumpscare();
+            jumpscareOverlay.innerHTML = `${chosen.svg}<div class="jumpscare-caption">${chosen.caption}</div>`;
+            if (chosen.invert) jumpscareOverlay.classList.add("jumpscare-invert");
+            jumpscareOverlay.classList.remove("hidden");
+            if (canvasWrap) canvasWrap.classList.add("jumpscare-shake");
+
+            audio.playRandomJumpscare(variant);
+
+            this.jumpscareHideTimeout = setTimeout(() => {
+                this.clearJumpscare();
+            }, 620);
+        }
+
+        triggerEasyHug() {
+            if (this.monster.hugCooldown > 0) return;
+            this.monster.hugCooldown = 4.5;
+            this.monster.state = "DORMANT";
+            this.monster.stateTimer = 3.2;
+            this.monster.currentPath = [];
+            this.monster.lostSightTimer = 0;
+            this.monster.hasLOS = false;
+            audio.playWarmHug();
+            this.showToast("🤗 Pelukan Hangat Berry! Di mode Easy kamu tidak mati — ayo lari lagi!");
         }
 
         triggerGameOver() {
+            this.clearJumpscare();
             this.state = "GAMEOVER";
             audio.playJumpscare();
-            goKeysFound.textContent = `${this.keysCollected} / 3`;
+            if (gameOverDesc) {
+                gameOverDesc.textContent = this.diffConfig.horrorLevel > 0
+                    ? "Berry menangkapmu di dalam kegelapan lorong berdarah! Jangan menyerah, coba lagi!"
+                    : "Hihi! Berry si Beruang Pink berhasil menemukanmu dan memberimu pelukan hangat yang super gemas! Yuk coba lagi!";
+            }
+            goKeysFound.textContent = `${this.keysCollected} / ${this.getRequiredKeysCount()}`;
             goSurvivalTime.textContent = this.formatTime(this.survivalSeconds);
             gameOverScreen.classList.remove("hidden");
         }
 
         triggerVictory() {
+            this.clearJumpscare();
             this.state = "VICTORY";
             audio.playVictory();
+            const req = this.getRequiredKeysCount();
             const timeStr = this.formatTime(this.survivalSeconds);
             vicTime.textContent = timeStr;
+            if (vicTotalKeys) {
+                vicTotalKeys.textContent = `${req} / ${req}`;
+            }
+            if (victoryDesc) {
+                victoryDesc.textContent = req === 2
+                    ? "Hebat sekali! Kedua Kunci Pelangi berhasil membuka Pintu Kejutan. Berry bertepuk tangan gembira untukmu!"
+                    : (req === 4
+                        ? "Luar biasa! Kamu berhasil menaklukkan mode Very Hard dan kabur dengan 3 Kunci Pelangi + 1 Kunci Terkutuk!"
+                        : "Hebat sekali! Ketiga Kunci Pelangi berhasil membuka Pintu Kejutan. Kamu berhasil selamat keluar dari labirin!");
+            }
 
             if (!this.bestTime || this.survivalSeconds < parseInt(this.bestTime)) {
                 this.bestTime = this.survivalSeconds.toString();
-                localStorage.setItem(BEST_TIME_KEY, this.bestTime);
+                localStorage.setItem(`${BEST_TIME_KEY}_${this.difficulty}`, this.bestTime);
             }
             vicBestTime.textContent = this.formatTime(parseInt(this.bestTime));
 
@@ -2909,18 +3766,25 @@
                             if (!k.collected && k.r === this.player.r && k.c === this.player.c) {
                                 k.collected = true;
                                 this.keysCollected++;
-                                audio.playKeyPickup();
-                                this.updateKeysUI();
-                                this.showToast(`🗝️ Yey! ${k.name} Ditemukan! (${this.keysCollected}/3)`);
+
+                                if (this.diffConfig.bonusKeyAfterThree && !this.bonusKeySpawned && this.keysCollected >= 3) {
+                                    this.spawnBonusKey();
+                                } else {
+                                    audio.playKeyPickup();
+                                    this.updateKeysUI();
+                                    this.showToast(`🗝️ Yey! ${k.name} Ditemukan! (${this.keysCollected}/${this.getRequiredKeysCount()})`);
+                                }
                             }
                         });
+
+                        const reqKeys = this.getRequiredKeysCount();
 
                         // Exit gate check
                         const gate = this.maze.exitGate;
                         const isAdjacentToGate = Math.abs(this.player.r - gate.r) + Math.abs(this.player.c - gate.c) <= 1;
 
                         if (isAdjacentToGate) {
-                            if (this.keysCollected >= 3) {
+                            if (this.keysCollected >= reqKeys) {
                                 gate.openProgress = Math.min(1.0, gate.openProgress + dt * 1.5);
                                 if (!gate.isUnlocked) {
                                     gate.isUnlocked = true;
@@ -2931,7 +3795,9 @@
                                     this.triggerVictory();
                                 }
                             } else {
-                                interactionPrompt.textContent = `Pintu Kejutan Terkunci! Cari 3 Kunci Pelangi (${this.keysCollected}/3)`;
+                                interactionPrompt.textContent = this.bonusKeySpawned
+                                    ? `Pintu Terkunci! Ambil Kunci Terkutuk ke-4 (${this.keysCollected}/4)`
+                                    : `Pintu Kejutan Terkunci! Cari ${reqKeys} Kunci Pelangi (${this.keysCollected}/${reqKeys})`;
                                 interactionPrompt.classList.add("visible");
                             }
                         } else {
@@ -2940,7 +3806,20 @@
 
                         // Bear hug check
                         if (!cheatState.godMode && this.monster.r === this.player.r && this.monster.c === this.player.c) {
-                            this.triggerGameOver();
+                            if (this.diffConfig.lethalHug) {
+                                this.triggerGameOver();
+                            } else {
+                                this.triggerEasyHug();
+                            }
+                        }
+
+                        // Random jumpscare events (Very Hard)
+                        if (this.diffConfig.randomJumpscares && this.state === "PLAYING") {
+                            this.randomJumpscareTimer -= dt;
+                            if (this.randomJumpscareTimer <= 0) {
+                                this.triggerRandomJumpscare();
+                                this.randomJumpscareTimer = 12 + Math.random() * 15;
+                            }
                         }
 
                         const distTiles = Math.hypot(this.player.r - this.monster.r, this.player.c - this.monster.c);
@@ -2950,7 +3829,9 @@
                         if (this.heartbeatTimer <= 0) {
                             const beatInterval = 60.0 / this.currentBPM;
                             this.heartbeatTimer = beatInterval;
-                            const vol = Math.max(0.08, Math.min(0.30, (16.0 - distTiles) / 16.0 * 0.30));
+                            const vol = this.diffConfig.alwaysFastHeartbeat
+                                ? Math.max(0.22, Math.min(0.36, (18.0 - distTiles) / 18.0 * 0.36))
+                                : Math.max(0.08, Math.min(0.30, (16.0 - distTiles) / 16.0 * 0.30));
                             audio.playHeartbeatSound(vol);
                         }
 
@@ -2965,27 +3846,36 @@
 
                     // Render 3D Scene
                     if (this.maze && this.player) {
-                        const flicker = Math.sin(timeSec * 6.0) * 0.05;
+                        const flicker = this.difficulty === "veryhard"
+                            ? (Math.sin(timeSec * 14.0) * 0.12 + (Math.sin(timeSec * 37.0) > 0.88 ? -0.35 : 0))
+                            : Math.sin(timeSec * 6.0) * 0.05;
                         this.renderer.beginFrame(
                             { x: this.player.curX, y: this.player.curY, z: this.player.curZ },
                             this.player.curYaw,
-                            flicker
+                            flicker,
+                            this.diffConfig
                         );
 
                         const identityMat = Mat4.create();
                         Mat4.identity(identityMat);
-                        this.renderer.drawMesh(this.renderer.wallMesh, this.renderer.textures.wall, identityMat);
-                        this.renderer.drawMesh(this.renderer.floorMesh, this.renderer.textures.floor, identityMat);
-                        this.renderer.drawMesh(this.renderer.ceilMesh, this.renderer.textures.ceiling, identityMat);
+                        const wallTex = this.difficulty === "veryhard"
+                            ? this.renderer.textures.wallVeryHard
+                            : (this.difficulty === "hard" ? this.renderer.textures.wallHard : this.renderer.textures.wall);
+                        const floorTex = this.diffConfig.horrorLevel > 0 ? this.renderer.textures.floorHorror : this.renderer.textures.floor;
+                        const ceilTex = this.diffConfig.horrorLevel > 0 ? this.renderer.textures.ceilingHorror : this.renderer.textures.ceiling;
+
+                        this.renderer.drawMesh(this.renderer.wallMesh, wallTex, identityMat);
+                        this.renderer.drawMesh(this.renderer.floorMesh, floorTex, identityMat);
+                        this.renderer.drawMesh(this.renderer.ceilMesh, ceilTex, identityMat);
 
                         this.maze.keys.forEach(k => {
                             if (!k.collected) this.renderer.drawKey(k, timeSec);
                         });
 
-                        this.renderer.drawExitGate(this.maze.exitGate, timeSec, this.keysCollected);
+                        this.renderer.drawExitGate(this.maze.exitGate, timeSec, this.keysCollected, this.getRequiredKeysCount());
 
                         if (this.monster) {
-                            this.renderer.drawMonster(this.monster, timeSec);
+                            this.renderer.drawMonster(this.monster, timeSec, this.diffConfig);
                         }
                     }
                 } catch (err) {
