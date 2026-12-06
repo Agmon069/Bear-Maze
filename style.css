@@ -793,7 +793,7 @@ canvas#minimapCanvas {
     color: var(--warm-cream);
     border-radius: 14px;
     box-shadow: 0 4px 0 #241217;
-    touch-action: manipulation;
+    touch-action: none;
     font-weight: 900;
     font-family: inherit;
     user-select: none;

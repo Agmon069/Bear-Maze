@@ -3,7 +3,7 @@
  * Game Labirin 3D Anak Ceria (WebGL 3D & Web Audio API)
  *
  * Kontrol Gerak:
- * - W (atau Panah Atas) : Maju 1 petak ke depan
+ * - W (atau Panah Atas) : Tekan sekali untuk maju 1 petak, tahan untuk maju terus
  * - A (atau Panah Kiri / Q) : Menoleh ke Kiri (90°)
  * - D (atau Panah Kanan / E) : Menoleh ke Kanan (90°)
  * - S (atau Panah Bawah) : Putar balik ke Belakang (180°)
@@ -2510,10 +2510,26 @@
             this.animDuration = 0.16;
             this.isBump = false;
             this.isMoving = false;
-            this._touchBindings = [];
+            this.isContinuousStep = false;
+            this.heldForwardKeys = new Set();
+            this.isTouchForwardHeld = false;
+            this.forwardHoldTime = 0;
+            this.queuedTurn = null;
+            this._cleanupFns = [];
 
             this.revealSurroundings();
             this.initListeners();
+        }
+
+        isForwardHeld() {
+            return this.heldForwardKeys.size > 0 || this.isTouchForwardHeld;
+        }
+
+        clearHeldInputs() {
+            this.heldForwardKeys.clear();
+            this.isTouchForwardHeld = false;
+            this.forwardHoldTime = 0;
+            this.queuedTurn = null;
         }
 
         revealSurroundings() {
@@ -2529,13 +2545,19 @@
         }
 
         initListeners() {
-            this._onKeyDown = (e) => {
+            const onKeyDown = (e) => {
                 if (e.repeat) return;
                 if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
                 if (this.isInputBlocked && this.isInputBlocked()) return;
 
                 if (e.code === "KeyW" || e.code === "ArrowUp") {
-                    this.tryStepForward();
+                    if (!this.heldForwardKeys.has(e.code)) {
+                        if (!this.isForwardHeld()) {
+                            this.forwardHoldTime = 0;
+                        }
+                        this.heldForwardKeys.add(e.code);
+                        this.tryStepForward(true);
+                    }
                 } else if (e.code === "KeyA" || e.code === "ArrowLeft" || e.code === "KeyQ") {
                     this.turnRelative(-1);
                 } else if (e.code === "KeyD" || e.code === "ArrowRight" || e.code === "KeyE") {
@@ -2548,7 +2570,58 @@
                     e.preventDefault();
                 }
             };
-            window.addEventListener("keydown", this._onKeyDown);
+
+            const onKeyUp = (e) => {
+                if (e.code === "KeyW" || e.code === "ArrowUp") {
+                    this.heldForwardKeys.delete(e.code);
+                    if (!this.isForwardHeld()) {
+                        this.forwardHoldTime = 0;
+                    }
+                }
+            };
+
+            const onWindowBlur = () => {
+                this.clearHeldInputs();
+            };
+
+            window.addEventListener("keydown", onKeyDown);
+            window.addEventListener("keyup", onKeyUp);
+            window.addEventListener("blur", onWindowBlur);
+            this._cleanupFns.push(() => {
+                window.removeEventListener("keydown", onKeyDown);
+                window.removeEventListener("keyup", onKeyUp);
+                window.removeEventListener("blur", onWindowBlur);
+            });
+
+            const btnUp = $("btnUp");
+            if (btnUp) {
+                const startHold = (e) => {
+                    e.preventDefault();
+                    if (this.isInputBlocked && this.isInputBlocked()) return;
+                    if (!this.isForwardHeld()) {
+                        this.forwardHoldTime = 0;
+                    }
+                    this.isTouchForwardHeld = true;
+                    audio.playButtonClick();
+                    this.tryStepForward(true);
+                };
+                const endHold = () => {
+                    this.isTouchForwardHeld = false;
+                    if (!this.isForwardHeld()) {
+                        this.forwardHoldTime = 0;
+                    }
+                };
+                btnUp.addEventListener("pointerdown", startHold);
+                btnUp.addEventListener("pointerup", endHold);
+                btnUp.addEventListener("pointercancel", endHold);
+                btnUp.addEventListener("pointerleave", endHold);
+                this._cleanupFns.push(() => {
+                    btnUp.removeEventListener("pointerdown", startHold);
+                    btnUp.removeEventListener("pointerup", endHold);
+                    btnUp.removeEventListener("pointercancel", endHold);
+                    btnUp.removeEventListener("pointerleave", endHold);
+                });
+            }
 
             const bindTouchBtn = (id, action) => {
                 const btn = $(id);
@@ -2567,10 +2640,12 @@
                 };
                 btn.addEventListener("touchstart", onTouch, { passive: false });
                 btn.addEventListener("click", onClick);
-                this._touchBindings.push({ btn, onTouch, onClick });
+                this._cleanupFns.push(() => {
+                    btn.removeEventListener("touchstart", onTouch);
+                    btn.removeEventListener("click", onClick);
+                });
             };
 
-            bindTouchBtn("btnUp", () => this.tryStepForward());
             bindTouchBtn("btnLeft", () => this.turnRelative(-1));
             bindTouchBtn("btnRight", () => this.turnRelative(1));
             bindTouchBtn("btnDown", () => this.turnRelative(2));
@@ -2579,18 +2654,16 @@
         }
 
         destroy() {
-            if (this._onKeyDown) {
-                window.removeEventListener("keydown", this._onKeyDown);
-            }
-            this._touchBindings.forEach(({ btn, onTouch, onClick }) => {
-                btn.removeEventListener("touchstart", onTouch);
-                btn.removeEventListener("click", onClick);
-            });
-            this._touchBindings = [];
+            this.clearHeldInputs();
+            this._cleanupFns.forEach((fn) => fn());
+            this._cleanupFns = [];
         }
 
         turnRelative(delta) {
-            if (this.isAnimating) return;
+            if (this.isAnimating) {
+                this.queuedTurn = delta;
+                return;
+            }
             audio.resume();
             audio.playTurnSound();
 
@@ -2599,12 +2672,13 @@
 
             this.isAnimating = true;
             this.isBump = false;
+            this.isContinuousStep = false;
             this.animProgress = 0;
             this.animDuration = cheatState.speedBoost ? 0.05 : 0.14;
             this.isMoving = false;
         }
 
-        tryStepForward() {
+        tryStepForward(allowBump = true) {
             if (this.isAnimating) return;
             audio.resume();
 
@@ -2620,14 +2694,16 @@
 
                 this.isAnimating = true;
                 this.isBump = false;
+                this.isContinuousStep = !allowBump;
                 this.animProgress = 0;
-                this.animDuration = cheatState.speedBoost ? 0.06 : 0.16;
+                this.animDuration = cheatState.speedBoost ? 0.06 : (allowBump ? 0.23 : 0.28);
                 this.isMoving = true;
 
                 audio.playStepSound();
-            } else {
+            } else if (allowBump) {
                 this.isAnimating = true;
                 this.isBump = true;
+                this.isContinuousStep = false;
                 this.animProgress = 0;
                 this.animDuration = cheatState.speedBoost ? 0.06 : 0.12;
                 this.isMoving = false;
@@ -2636,10 +2712,16 @@
         }
 
         update(dt) {
+            if (this.isInputBlocked && this.isInputBlocked()) {
+                this.clearHeldInputs();
+            } else if (this.isForwardHeld()) {
+                this.forwardHoldTime += dt;
+            }
+
             if (this.isAnimating) {
                 this.animProgress = Math.min(1.0, this.animProgress + dt / this.animDuration);
                 const t = this.animProgress;
-                const ease = 1 - Math.pow(1 - t, 3);
+                const ease = this.isContinuousStep ? t : (1 - Math.pow(1 - t, 3));
 
                 let targetYaw = DIR_ANGLES[this.facing];
                 let angleDiff = targetYaw - this.prevYaw;
@@ -2668,12 +2750,24 @@
                     this.isAnimating = false;
                     this.isBump = false;
                     this.isMoving = false;
+                    this.isContinuousStep = false;
                     this.prevR = this.r;
                     this.prevC = this.c;
                     this.prevYaw = DIR_ANGLES[this.facing];
                 }
             } else {
                 this.curY = 1.45;
+            }
+
+            if (!this.isAnimating) {
+                const holdThreshold = cheatState.speedBoost ? 0.14 : 0.23;
+                if (this.queuedTurn !== null) {
+                    const turn = this.queuedTurn;
+                    this.queuedTurn = null;
+                    this.turnRelative(turn);
+                } else if (this.isForwardHeld() && this.forwardHoldTime >= holdThreshold) {
+                    this.tryStepForward(false);
+                }
             }
 
             this.revealSurroundings();
@@ -2984,7 +3078,7 @@
 
             howToPlayBtn.addEventListener("click", () => {
                 audio.playButtonClick();
-                alert("CARA BERMAIN PINKY BEAR MAZE:\n\n• W (atau Panah Atas) : Maju 1 petak ke depan\n• A (atau Panah Kiri) : Menoleh ke Kiri (90°)\n• D (atau Panah Kanan) : Menoleh ke Kanan (90°)\n• S (atau Panah Bawah) : Putar Balik ke Belakang (180°)\n• M : Buka / Tutup Peta Mini\n• F : Mode Layar Penuh (Fullscreen)\n\nTINGKAT KESULITAN:\n• Easy : Hanya butuh 2 kunci & Berry hanya memeluk (tidak mati)\n• Normal : 3 kunci, petak umpet klasik\n• Hard : Dinding bercak darah, agak gelap, Berry lebih cepat, peta bersudut gelap, audio seram\n• Very Hard : Sangat gelap, bingkai peta sangat gelap, Berry mengejar tanpa henti walau jauh, detak jantung selalu kencang, ada kunci tambahan ke-4 setelah 3 kunci, dan jumpscare acak!");
+                alert("CARA BERMAIN PINKY BEAR MAZE:\n\n• W (atau Panah Atas) : Tekan sekali untuk maju 1 petak, tahan untuk maju terus\n• A (atau Panah Kiri) : Menoleh ke Kiri (90°)\n• D (atau Panah Kanan) : Menoleh ke Kanan (90°)\n• S (atau Panah Bawah) : Putar Balik ke Belakang (180°)\n• M : Buka / Tutup Peta Mini\n• F : Mode Layar Penuh (Fullscreen)\n\nTINGKAT KESULITAN:\n• Easy : Hanya butuh 2 kunci & Berry hanya memeluk (tidak mati)\n• Normal : 3 kunci, petak umpet klasik\n• Hard : Dinding bercak darah, agak gelap, Berry lebih cepat, peta bersudut gelap, audio seram\n• Very Hard : Sangat gelap, bingkai peta sangat gelap, Berry mengejar tanpa henti walau jauh, detak jantung selalu kencang, ada kunci tambahan ke-4 setelah 3 kunci, dan jumpscare acak!");
             });
 
             this.initCheatEvents();
