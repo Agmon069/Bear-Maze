@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Pinky Bear Maze — Petualangan Labirin Beruang Pink Lucu</title>
+    <title>Carnival Madness — Petualangan Labirin Pinky</title>
+    <link rel="icon" type="image/png" href="assets/ui/logo-carnival-madness.png">
     <link rel="stylesheet" href="style.css">
     <script>
         // Global error catcher to guarantee any issue is immediately visible
@@ -24,16 +25,21 @@
 
         <!-- Header -->
         <header class="page-header">
-            <p class="eyebrow">✨ PETUALANGAN LABIRIN ANAK CERIA · TEMUKAN 3 KUNCI PELANGI ✨</p>
-            <h1 class="game-title">
-                <span class="title-main">PINKY BEAR MAZE</span>
-                <span class="title-year">CERIA!</span>
-            </h1>
-            <p class="subtitle">Kumpulkan 3 Kunci Pelangi di Labirin Permen, main petak umpet bersama <strong>Berry si Beruang Pink</strong> yang gemas, dan buka Pintu Kejutan!</p>
+            <div class="header-brand-row">
+                <img class="brand-logo-header" src="assets/ui/logo-carnival-madness.png" alt="Logo Carnival Madness">
+                <div class="header-brand-copy">
+                    <p class="eyebrow">🎪 PETUALANGAN LABIRIN KARNIVAL · TEMUKAN KUNCI PELANGI ✨</p>
+                    <h1 class="game-title">
+                        <span class="title-main">CARNIVAL MADNESS</span>
+                        <span class="title-year">PINKY!</span>
+                    </h1>
+                    <p class="subtitle">Kumpulkan Kunci Pelangi di Labirin Karnival, main petak umpet bersama <strong>Pinky si Beruang Pink</strong> yang gemas, dan buka Pintu Kejutan!</p>
+                </div>
+            </div>
         </header>
 
         <!-- Game Container -->
-        <section class="game-shell" aria-label="Area permainan Labirin Beruang Pink">
+        <section class="game-shell" aria-label="Area permainan Carnival Madness">
             <!-- Top HUD Bar -->
             <div class="top-hud">
                 <!-- 3 Keys Inventory -->
@@ -83,7 +89,10 @@
 
                 <!-- Control Buttons -->
                 <div class="hud-buttons">
-                    <button id="muteButton" class="icon-button" type="button" aria-pressed="false" title="Suara ON/OFF">🔊 Suara ON</button>
+                    <button id="muteButton" class="icon-button sound-asset-btn" type="button" aria-pressed="false" title="Suara ON/OFF">
+                        <span class="sound-icon-pill"><img id="muteIconImg" src="assets/ui/main-menu/tombol suara.png" alt="Suara"></span>
+                        <span id="muteLabel">Suara ON</span>
+                    </button>
                     <button id="mapToggleBtn" class="icon-button map-btn" type="button" title="Buka / Tutup Peta Labirin [M]">🗺️ Peta</button>
                     <button id="cheatBtn" class="icon-button cheat-btn" type="button" title="Menu Cheat (Sandi Sesi) [`]">🔐 Cheat</button>
                     <button id="fullscreenBtn" class="icon-button fullscreen-btn" type="button" aria-pressed="false" title="Layar Penuh [F]">⛶ Layar Penuh</button>
@@ -92,13 +101,13 @@
 
             <!-- Cute Pink Bear Ticker -->
             <div class="monster-ticker" id="monsterTicker" aria-live="polite">
-                <span class="ticker-prefix">🧸 KABAR BERRY:</span>
-                <span class="ticker-text" id="tickerText">BERRY SI BERUANG PINK SEDANG TIDUR SIANG... ZZZ...</span>
+                <span class="ticker-prefix">🧸 KABAR PINKY:</span>
+                <span class="ticker-text" id="tickerText">PINKY SI BERUANG PINK SEDANG TIDUR SIANG... ZZZ...</span>
             </div>
 
             <!-- Viewport Wrap -->
             <div class="canvas-wrap" id="canvasWrap">
-                <canvas id="gameCanvas" width="960" height="540" aria-label="Tampilan 3D Labirin Beruang Pink"></canvas>
+                <canvas id="gameCanvas" width="960" height="540" aria-label="Tampilan 3D Labirin Carnival Madness"></canvas>
 
                 <!-- Cute Pink Bubble Vignette Overlay -->
                 <div class="vignette-overlay" id="vignetteOverlay"></div>
@@ -141,42 +150,62 @@
                     </div>
                 </div>
 
-                <!-- START SCREEN OVERLAY (Shorter and wider banner layout) -->
+                <!-- START SCREEN OVERLAY (Custom UI Asset Theme) -->
                 <div class="screen-overlay" id="startScreen">
-                    <div class="modal-box modal-wide">
-                        <div class="badge-tag">🌈 DUNIA LABIRIN WARNA-WARNI · PETAK UMPET CERIA</div>
-                        <h2 class="modal-title">PINKY BEAR MAZE <span class="year-accent">CERIA!</span></h2>
-                        <p class="modal-desc">
-                            Ayo berpetualang di Labirin Balok Warna-Warni dan main petak umpet bersama <strong>Berry si Beruang Pink</strong> yang lucu & suka memeluk!
-                        </p>
+                    <div class="modal-box modal-wide ui-card-mainmenu">
+                        <div class="menu-brand-header">
+                            <img class="menu-brand-logo" src="assets/ui/logo-carnival-madness.png" alt="Logo Carnival Madness">
+                            <div class="menu-brand-copy">
+                                <div class="badge-tag">🎪 LABIRIN KARNIVAL · PETAK UMPET SERU</div>
+                                <h2 class="modal-title">CARNIVAL MADNESS <span class="year-accent">PINKY!</span></h2>
+                                <p class="modal-desc">
+                                    Ayo berpetualang di Labirin Karnival dan main petak umpet bersama <strong>Pinky si Beruang Pink</strong> yang lucu &amp; suka memeluk!
+                                </p>
+                            </div>
+                        </div>
 
                         <!-- 2-Column Wide Grid for Mission & Controls -->
                         <div class="modal-grid">
                             <div class="modal-col">
                                 <h3 class="col-title">🌟 MISI PETUALANGAN</h3>
-                                <div class="mission-checklist">
+                                <div class="mission-checklist ui-inner-panel">
                                     <div class="checklist-item">
-                                        <span class="check-icon">1</span>
+                                        <img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-1.png" alt="1">
                                         <div id="missionStep1"><strong>Cari 3 Kunci Pelangi</strong>: Kunci Mint, Madu, dan Stroberi di sudut labirin.</div>
                                     </div>
                                     <div class="checklist-item">
-                                        <span class="check-icon">2</span>
-                                        <div id="missionStep2"><strong>Main Petak Umpet</strong>: Jangan sampai tertangkap pelukan Berry si Beruang Pink!</div>
+                                        <img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-2.png" alt="2">
+                                        <div id="missionStep2"><strong>Main Petak Umpet</strong>: Jangan sampai tertangkap pelukan Pinky si Beruang Pink!</div>
                                     </div>
                                     <div class="checklist-item">
-                                        <span class="check-icon">3</span>
+                                        <img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-3.png" alt="3">
                                         <div id="missionStep3"><strong>Buka Pintu Kejutan Pelangi</strong> setelah ketiga kunci berhasil terkumpul!</div>
                                     </div>
                                 </div>
                             </div>
                             <div class="modal-col">
                                 <h3 class="col-title">🎮 CARA BERGERAK</h3>
-                                <div class="controls-guide">
-                                    <div>• <kbd>W</kbd> : <strong>Maju 1 Petak (Tekan) / Maju Terus (Tahan)</strong></div>
-                                    <div>• <kbd>A</kbd> : <strong>Menoleh ke Kiri (90°)</strong></div>
-                                    <div>• <kbd>D</kbd> : <strong>Menoleh ke Kanan (90°)</strong></div>
-                                    <div>• <kbd>S</kbd> : <strong>Putar Balik (180°)</strong></div>
-                                    <div>• <kbd>M</kbd> : Peta Mini · <kbd>F</kbd> : Layar Penuh</div>
+                                <div class="controls-guide ui-inner-panel">
+                                    <div class="control-row">
+                                        <img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-w.png" alt="W">
+                                        <span><strong>Maju 1 Petak (Tekan) / Maju Terus (Tahan)</strong></span>
+                                    </div>
+                                    <div class="control-row">
+                                        <img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-a.png" alt="A">
+                                        <span><strong>Menoleh ke Kiri (90°)</strong></span>
+                                    </div>
+                                    <div class="control-row">
+                                        <img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-s.png" alt="S">
+                                        <span><strong>Putar Balik (180°)</strong></span>
+                                    </div>
+                                    <div class="control-row">
+                                        <img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-d.png" alt="D">
+                                        <span><strong>Menoleh ke Kanan (90°)</strong></span>
+                                    </div>
+                                    <div class="control-row control-row-split">
+                                        <span class="control-mini"><img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-m.png" alt="M"> <span>Peta Mini</span></span>
+                                        <span class="control-mini"><img class="ui-badge-icon" src="assets/ui/main-menu/UI-monster-f.png" alt="F"> <span>Layar Penuh</span></span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -186,7 +215,7 @@
                             <div class="difficulty-grid" role="radiogroup" aria-label="Pilih tingkat kesulitan">
                                 <button type="button" class="diff-card" data-difficulty="easy" aria-checked="false">
                                     <span class="diff-badge">🌸 EASY</span>
-                                    <span class="diff-info">2 Kunci · Berry hanya memeluk (tidak mati)</span>
+                                    <span class="diff-info">2 Kunci · Pinky hanya memeluk (tidak mati)</span>
                                 </button>
                                 <button type="button" class="diff-card active" data-difficulty="normal" aria-checked="true">
                                     <span class="diff-badge">🧸 NORMAL</span>
@@ -194,7 +223,7 @@
                                 </button>
                                 <button type="button" class="diff-card diff-hard" data-difficulty="hard" aria-checked="false">
                                     <span class="diff-badge">🩸 HARD</span>
-                                    <span class="diff-info">Bercak darah · Agak gelap · Berry cepat &amp; seram</span>
+                                    <span class="diff-info">Bercak darah · Agak gelap · Pinky cepat &amp; seram</span>
                                 </button>
                                 <button type="button" class="diff-card diff-veryhard" data-difficulty="veryhard" aria-checked="false">
                                     <span class="diff-badge">💀 VERY HARD</span>
@@ -203,19 +232,22 @@
                             </div>
                         </div>
 
-                        <button id="startGameBtn" class="cta-button" type="button">🎈 MULAI PETUALANGAN SEKARANG!</button>
+                        <button id="startGameBtn" class="cta-button ui-asset-cta ui-btn-play" type="button">🎈 MULAI PETUALANGAN SEKARANG!</button>
                     </div>
                 </div>
 
-                <!-- GAME OVER SCREEN OVERLAY (Hugged by Cute Pink Bear) -->
+                <!-- GAME OVER SCREEN OVERLAY (Custom UI Asset Theme) -->
                 <div class="screen-overlay hidden" id="gameOverScreen">
-                    <div class="modal-box gameover-box">
-                        <div class="skull-anim">🧸</div>
-                        <h2 class="danger-title">TERTANGKAP PELUKAN BERRY!</h2>
-                        <p class="modal-desc" id="gameOverDesc">
-                            Hihi! Berry si Beruang Pink berhasil menemukanmu dan memberimu pelukan hangat yang super gemas! Yuk coba lagi!
-                        </p>
-                        <div class="stats-summary">
+                    <div class="modal-box gameover-box ui-card-gameover">
+                        <button id="goChangeDiffBtn" class="secondary-button ui-corner-diff-btn" type="button">🎚️ Ganti Level</button>
+                        <div class="ui-result-hero">
+                            <div class="skull-anim">🧸</div>
+                            <h2 class="danger-title">TERTANGKAP PELUKAN PINKY!</h2>
+                            <p class="modal-desc" id="gameOverDesc">
+                                Hihi! Pinky si Beruang Pink berhasil menemukanmu dan memberimu pelukan hangat yang super gemas! Yuk coba lagi!
+                            </p>
+                        </div>
+                        <div class="stats-summary ui-stats-2">
                             <div class="stat-box">
                                 <span class="stat-label">KUNCI DITEMUKAN</span>
                                 <strong id="goKeysFound">0 / 3</strong>
@@ -225,22 +257,24 @@
                                 <strong id="goSurvivalTime">00:00</strong>
                             </div>
                         </div>
-                        <div class="screen-actions">
-                            <button id="restartBtn" class="cta-button retry-button" type="button">🍭 MAIN LAGI YUK!</button>
-                            <button id="goChangeDiffBtn" class="secondary-button modal-sec-btn" type="button">🎚️ Ganti Level</button>
+                        <div class="screen-actions ui-result-actions">
+                            <button id="restartBtn" class="cta-button retry-button ui-asset-cta ui-btn-lose" type="button">🍭 COBA LAGI YUK!</button>
                         </div>
                     </div>
                 </div>
 
-                <!-- VICTORY SCREEN OVERLAY (Escaped) -->
+                <!-- VICTORY SCREEN OVERLAY (Custom UI Asset Theme) -->
                 <div class="screen-overlay hidden" id="victoryScreen">
-                    <div class="modal-box victory-box">
-                        <div class="trophy-anim">🏆</div>
-                        <h2 class="victory-title">HOREEE! KAMU MENANG PETAK UMPET!</h2>
-                        <p class="modal-desc" id="victoryDesc">
-                            Hebat sekali! Ketiga Kunci Pelangi berhasil membuka Pintu Kejutan. Berry si Beruang Pink bertepuk tangan gembira untukmu!
-                        </p>
-                        <div class="stats-summary">
+                    <div class="modal-box victory-box ui-card-victory">
+                        <button id="vicChangeDiffBtn" class="secondary-button ui-corner-diff-btn" type="button">🎚️ Ganti Level</button>
+                        <div class="ui-result-hero">
+                            <div class="trophy-anim">🏆</div>
+                            <h2 class="victory-title">HOREEE! KAMU MENANG PETAK UMPET!</h2>
+                            <p class="modal-desc" id="victoryDesc">
+                                Hebat sekali! Ketiga Kunci Pelangi berhasil membuka Pintu Kejutan. Pinky si Beruang Pink bertepuk tangan gembira untukmu!
+                            </p>
+                        </div>
+                        <div class="stats-summary ui-stats-3">
                             <div class="stat-box">
                                 <span class="stat-label">TOTAL KUNCI</span>
                                 <strong class="gold-text" id="vicTotalKeys">3 / 3</strong>
@@ -254,9 +288,8 @@
                                 <strong id="vicBestTime">--:--</strong>
                             </div>
                         </div>
-                        <div class="screen-actions">
-                            <button id="playAgainBtn" class="cta-button victory-button" type="button">🌈 MAIN LAGI DI LABIRIN BARU!</button>
-                            <button id="vicChangeDiffBtn" class="secondary-button modal-sec-btn" type="button">🎚️ Ganti Level</button>
+                        <div class="screen-actions ui-result-actions">
+                            <button id="playAgainBtn" class="cta-button victory-button ui-asset-cta ui-btn-win" type="button">🌈 MAIN LAGI DI LABIRIN BARU!</button>
                         </div>
                     </div>
                 </div>
@@ -275,7 +308,7 @@
                                     type="password"
                                     id="cheatPasswordInput"
                                     class="cheat-input"
-                                    placeholder="Masukkan sandi sesi (cth: BERRY-XXXXXX)"
+                                    placeholder="Masukkan sandi sesi (cth: PINKY-XXXXXX)"
                                     autocomplete="off"
                                     spellcheck="false"
                                     required
@@ -301,8 +334,8 @@
                         <div class="cheat-grid">
                             <label class="cheat-toggle-item" for="cheatGodMode">
                                 <div class="cheat-item-info">
-                                    <span class="cheat-item-title">🛡️ Kebal Pelukan Berry</span>
-                                    <span class="cheat-item-desc">Berry tidak bisa menangkapmu</span>
+                                    <span class="cheat-item-title">🛡️ Kebal Pelukan Pinky</span>
+                                    <span class="cheat-item-desc">Pinky tidak bisa menangkapmu</span>
                                 </div>
                                 <input type="checkbox" id="cheatGodMode" class="cheat-switch" />
                             </label>
@@ -310,15 +343,15 @@
                             <label class="cheat-toggle-item" for="cheatInvisible">
                                 <div class="cheat-item-info">
                                     <span class="cheat-item-title">👻 Mode Tak Terlihat</span>
-                                    <span class="cheat-item-desc">Berry tak bisa melihat atau mendengarmu</span>
+                                    <span class="cheat-item-desc">Pinky tak bisa melihat atau mendengarmu</span>
                                 </div>
                                 <input type="checkbox" id="cheatInvisible" class="cheat-switch" />
                             </label>
 
                             <label class="cheat-toggle-item" for="cheatFreezeBear">
                                 <div class="cheat-item-info">
-                                    <span class="cheat-item-title">🧊 Bekukan Berry</span>
-                                    <span class="cheat-item-desc">Berry berhenti diam di tempat</span>
+                                    <span class="cheat-item-title">🧊 Bekukan Pinky</span>
+                                    <span class="cheat-item-desc">Pinky berhenti diam di tempat</span>
                                 </div>
                                 <input type="checkbox" id="cheatFreezeBear" class="cheat-switch" />
                             </label>
@@ -334,7 +367,7 @@
                             <label class="cheat-toggle-item" for="cheatFullMap">
                                 <div class="cheat-item-info">
                                     <span class="cheat-item-title">🗺️ Buka Semua Peta</span>
-                                    <span class="cheat-item-desc">Tampilkan seluruh labirin, kunci &amp; Berry di radar</span>
+                                    <span class="cheat-item-desc">Tampilkan seluruh labirin, kunci &amp; Pinky di radar</span>
                                 </div>
                                 <input type="checkbox" id="cheatFullMap" class="cheat-switch" />
                             </label>
@@ -357,7 +390,7 @@
                 <span>Status: <strong id="playerStatus" class="status-pill">CERIA</strong></span>
                 <span>Level: <button type="button" id="hudDifficultyBtn" class="diff-pill normal" title="Klik untuk ganti tingkat kesulitan">🧸 NORMAL</button></span>
                 <span>Arah Hadap: <strong id="playerFacingText">UTARA (N)</strong></span>
-                <span>Jarak Berry: <strong id="monsterDistanceText">JAUH</strong></span>
+                <span>Jarak Pinky: <strong id="monsterDistanceText">JAUH</strong></span>
                 <span>Posisi: <strong id="playerCoords">Labirin [Baris: 1, Kolom: 1]</strong></span>
                 <span class="hud-tip">💡 Tips: Tekan [W] untuk maju 1 petak atau tahan [W] untuk maju terus, [A]/[D] menoleh, [S] putar balik!</span>
             </div>
@@ -366,9 +399,9 @@
         <!-- Help and Lore Panel -->
         <section class="help-panel">
             <div class="lore-text">
-                <h2>🧸 Tentang Game: Pinky Bear Maze</h2>
+                <h2>🎪 Tentang Game: Carnival Madness</h2>
                 <p>
-                    <strong>Pinky Bear Maze</strong> adalah game petualangan labirin 3D penuh warna untuk anak-anak! Jelajahi koridor balok warna-warni petak demi petak, kumpulkan 3 Kunci Pelangi (Mint, Madu, dan Stroberi), dan dengarkan suara langkah kaki lucu dari <em>Berry si Beruang Pink</em> yang ingin mengajakmu bermain petak umpet!
+                    <strong>Carnival Madness</strong> adalah game petualangan labirin 3D penuh warna bernuansa karnival! Jelajahi koridor labirin petak demi petak, kumpulkan Kunci Pelangi (Mint, Madu, dan Stroberi), dan waspadai langkah <em>Pinky si Beruang Pink</em> yang siap mengajakmu bermain petak umpet!
                 </p>
             </div>
             <div class="help-controls">
@@ -379,10 +412,12 @@
         </section>
 
         <footer class="footer-note">
-            Pinky Bear Maze · Petualangan Labirin 3D Anak Ceria · WebGL 3D & Web Audio API
+            Carnival Madness · Petualangan Labirin 3D Bersama Pinky · WebGL 3D & Web Audio API
         </footer>
     </main>
 
+    <script src="assets3d.js"></script>
+    <script src="assets_audio.js"></script>
     <script src="game.js"></script>
 </body>
 </html>

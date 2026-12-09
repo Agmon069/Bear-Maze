@@ -1,6 +1,6 @@
 /**
- * PINKY BEAR MAZE — PETUALANGAN LABIRIN BERUANG PINK LUCU
- * Game Labirin 3D Anak Ceria (WebGL 3D & Web Audio API)
+ * CARNIVAL MADNESS — PETUALANGAN LABIRIN PINKY SI BERUANG PINK
+ * Game Labirin 3D Karnival (WebGL 3D & Web Audio API)
  *
  * Kontrol Gerak:
  * - W (atau Panah Atas) : Tekan sekali untuk maju 1 petak, tahan untuk maju terus
@@ -11,8 +11,8 @@
  * - F : Mode Layar Penuh (Fullscreen)
  *
  * Fitur:
- * - Dunia 3D warna-warni cerah seperti balok mainan & permen untuk anak-anak
- * - Model 3D "Berry si Beruang Pink" yang gemas (telinga bulat, pipi merona, pita, perut krem, ekor pom-pom)
+ * - Dunia 3D warna-warni & horor karnival
+ * - Model 3D "Pinky si Beruang Pink" (telinga bulat, pipi merona, pita, perut krem, ekor pom-pom)
  * - Misi 3 Kunci Pelangi (Mint, Madu, Stroberi) untuk membuka Pintu Kejutan
  * - Peta Radar Mini penuh warna dengan kompas N-E-S-W
  * - Musik Kotak Musik (Music Box) ceria & SFX lucu menggunakan Web Audio API murni
@@ -88,6 +88,8 @@
     const changeDiffBtn = $("changeDiffBtn");
     const hudDifficultyBtn = $("hudDifficultyBtn");
     const muteButton = $("muteButton");
+    const muteIconImg = $("muteIconImg");
+    const muteLabel = $("muteLabel");
     const mapToggleBtn = $("mapToggleBtn");
     const fullscreenBtn = $("fullscreenBtn");
     const quickRestartBtn = $("quickRestartBtn");
@@ -108,7 +110,7 @@
     const vicTime = $("vicTime");
     const vicBestTime = $("vicBestTime");
 
-    const BEST_TIME_KEY = "pinkyBearMazeBestTime";
+    const BEST_TIME_KEY = "carnivalMadnessBestTime";
 
     const DIFFICULTY_CONFIGS = {
         easy: {
@@ -224,7 +226,7 @@
                 code += chars[Math.floor(Math.random() * chars.length)];
             }
         }
-        return `BERRY-${code}`;
+        return `PINKY-${code}`;
     }
 
     const SESSION_CHEAT_PASSWORD = generateSessionCheatPassword();
@@ -238,7 +240,7 @@
     };
 
     console.info(
-        "%c🔐 [Pinky Bear Maze] Sandi Cheat Sesi Ini (berubah tiap reload): " + SESSION_CHEAT_PASSWORD,
+        "%c🔐 [Carnival Madness] Sandi Cheat Sesi Ini (berubah tiap reload): " + SESSION_CHEAT_PASSWORD,
         "color: #f472b6; font-weight: bold; font-size: 13px; background: #2b1920; padding: 4px 8px; border-radius: 6px;"
     );
 
@@ -258,11 +260,19 @@
         [0, -1]  // WEST (-X)
     ];
 
-    // Angles for camera yaw (in radians)
+    // Angles for camera yaw (in radians, camera looks down -Z)
     const DIR_ANGLES = [
         0,
         Math.PI * 0.5,
         Math.PI,
+        Math.PI * 1.5
+    ];
+
+    // Angles for Pinky the Bear yaw (in radians, bear snout faces +Z)
+    const MONSTER_DIR_YAWS = [
+        Math.PI,
+        Math.PI * 0.5,
+        0,
         Math.PI * 1.5
     ];
 
@@ -458,11 +468,218 @@
             this.stepFoot = false;
             this.melodyStep = 0;
             this.horrorLevel = 0; // 0: Easy/Normal, 1: Hard, 2: Very Hard
+
+            this.bgmBuffer = null;
+            this.reversedBgmBuffer = null;
+            this.clickBuffer = null;
+            this.assetsLoadingStarted = false;
+
+            this.bgmSource = null;
+            this.bgmPreGain = null;
+            this.bgmShaper = null;
+            this.bgmToneFilter = null;
+            this.bgmGain = null;
+            this.bgmActiveMode = null;
+            this.distortionHardCurve = null;
+            this.distortionVeryHardCurve = null;
+        }
+
+        makeDistortionCurve(amount = 20) {
+            const samples = 44100;
+            const curve = new Float32Array(samples);
+            const deg = Math.PI / 180;
+            for (let i = 0; i < samples; i++) {
+                const x = (i * 2) / samples - 1;
+                curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+            }
+            return curve;
+        }
+
+        createReversedBuffer(srcBuffer) {
+            if (!srcBuffer || !this.ctx) return null;
+            const rev = this.ctx.createBuffer(
+                srcBuffer.numberOfChannels,
+                srcBuffer.length,
+                srcBuffer.sampleRate
+            );
+            for (let ch = 0; ch < srcBuffer.numberOfChannels; ch++) {
+                const src = srcBuffer.getChannelData(ch);
+                const dst = rev.getChannelData(ch);
+                const len = src.length;
+                for (let i = 0; i < len; i++) {
+                    dst[i] = src[len - 1 - i];
+                }
+            }
+            return rev;
+        }
+
+        decodeAudioSafe(dataUrl) {
+            if (!this.ctx || !dataUrl || !dataUrl.includes(",")) return Promise.resolve(null);
+            try {
+                const b64 = dataUrl.split(",")[1];
+                const bin = atob(b64);
+                const len = bin.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = bin.charCodeAt(i);
+                }
+                return new Promise((resolve) => {
+                    const p = this.ctx.decodeAudioData(
+                        bytes.buffer,
+                        (buf) => resolve(buf),
+                        () => resolve(null)
+                    );
+                    if (p && typeof p.catch === "function") {
+                        p.catch(() => resolve(null));
+                    }
+                });
+            } catch (e) {
+                console.warn("Audio decode error:", e);
+                return Promise.resolve(null);
+            }
+        }
+
+        ensureBgmGraph() {
+            if (!this.ctx || this.bgmGain) return;
+            this.bgmPreGain = this.ctx.createGain();
+            this.bgmShaper = this.ctx.createWaveShaper();
+            this.bgmShaper.oversample = "4x";
+            this.bgmToneFilter = this.ctx.createBiquadFilter();
+            this.bgmToneFilter.type = "lowpass";
+            this.bgmToneFilter.Q.setValueAtTime(0.8, this.ctx.currentTime);
+            this.bgmGain = this.ctx.createGain();
+            this.bgmGain.gain.setValueAtTime(this.muted ? 0.0001 : 0.30, this.ctx.currentTime);
+
+            this.bgmPreGain.connect(this.bgmShaper);
+            this.bgmShaper.connect(this.bgmToneFilter);
+            this.bgmToneFilter.connect(this.bgmGain);
+            this.bgmGain.connect(this.ctx.destination);
+
+            this.distortionHardCurve = this.makeDistortionCurve(22);
+            this.distortionVeryHardCurve = this.makeDistortionCurve(38);
+        }
+
+        loadAudioAssets() {
+            if (this.assetsLoadingStarted || !this.ctx) return;
+            this.assetsLoadingStarted = true;
+            const assets = window.BEAR_MAZE_AUDIO_ASSETS;
+            if (!assets) return;
+
+            this.ensureBgmGraph();
+
+            if (assets.click) {
+                this.decodeAudioSafe(assets.click).then((buf) => {
+                    if (buf) this.clickBuffer = buf;
+                });
+            }
+
+            if (assets.bgm) {
+                this.decodeAudioSafe(assets.bgm).then((buf) => {
+                    if (!buf) return;
+                    this.bgmBuffer = buf;
+                    this.reversedBgmBuffer = this.createReversedBuffer(buf);
+                    this.stopSynthAmbient();
+                    this.restartBgmForDifficulty();
+                });
+            }
+        }
+
+        stopSynthAmbient() {
+            if (this.chimeTimer) {
+                clearTimeout(this.chimeTimer);
+                this.chimeTimer = null;
+            }
+            if (this.ambientLfo) {
+                try { this.ambientLfo.stop(); } catch (e) {}
+                this.ambientLfo = null;
+            }
+            this.ambientOscs.forEach((osc) => {
+                try { osc.stop(); } catch (e) {}
+            });
+            this.ambientOscs = [];
+            if (this.ambientGain && this.ctx) {
+                try {
+                    this.ambientGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+                } catch (e) {}
+            }
+        }
+
+        getTargetBgmParams(level, monsterState = "PATROL") {
+            if (level === 2) {
+                return {
+                    reverse: true,
+                    playbackRate: 0.66,
+                    preGain: 2.5,
+                    curve: this.distortionVeryHardCurve,
+                    filterFreq: monsterState === "CHASE" ? 1550 : 1200,
+                    gain: monsterState === "CHASE" ? 0.34 : 0.28
+                };
+            }
+            if (level === 1) {
+                return {
+                    reverse: true,
+                    playbackRate: 0.78,
+                    preGain: 1.8,
+                    curve: this.distortionHardCurve,
+                    filterFreq: monsterState === "CHASE" ? 1950 : 1550,
+                    gain: monsterState === "CHASE" ? 0.32 : 0.25
+                };
+            }
+            return {
+                reverse: false,
+                playbackRate: 1.0,
+                preGain: 1.0,
+                curve: null,
+                filterFreq: 18000,
+                gain: monsterState === "CHASE" ? 0.36 : 0.30
+            };
+        }
+
+        restartBgmForDifficulty() {
+            if (!this.ctx || !this.bgmBuffer) return;
+            this.ensureBgmGraph();
+
+            if (this.bgmSource) {
+                try { this.bgmSource.stop(); } catch (e) {}
+                try { this.bgmSource.disconnect(); } catch (e) {}
+                this.bgmSource = null;
+            }
+
+            const now = this.ctx.currentTime;
+            const params = this.getTargetBgmParams(this.horrorLevel, "PATROL");
+            const buf = params.reverse ? (this.reversedBgmBuffer || this.bgmBuffer) : this.bgmBuffer;
+
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            src.playbackRate.setValueAtTime(params.playbackRate, now);
+
+            this.bgmPreGain.gain.setValueAtTime(params.preGain, now);
+            this.bgmShaper.curve = params.curve;
+            this.bgmToneFilter.frequency.setValueAtTime(params.filterFreq, now);
+
+            const targetGain = this.muted ? 0.0001 : params.gain;
+            this.bgmGain.gain.setValueAtTime(0.0001, now);
+            this.bgmGain.gain.linearRampToValueAtTime(targetGain, now + 0.16);
+
+            src.connect(this.bgmPreGain);
+            src.start(0);
+            this.bgmSource = src;
+            this.bgmActiveMode = this.horrorLevel;
         }
 
         setDifficulty(diff) {
             this.horrorLevel = (diff === "veryhard") ? 2 : (diff === "hard" ? 1 : 0);
-            if (!this.ctx || this.ambientOscs.length === 0) return;
+            if (!this.ctx) return;
+
+            if (this.bgmBuffer) {
+                if (this.bgmActiveMode !== this.horrorLevel || !this.bgmSource) {
+                    this.restartBgmForDifficulty();
+                }
+                return;
+            }
+
+            if (this.ambientOscs.length === 0) return;
 
             const now = this.ctx.currentTime;
             const freqs = this.horrorLevel === 2
@@ -491,8 +708,11 @@
             if (!AudioCtx) return;
             this.ctx = new AudioCtx();
             this.initNoiseBuffer();
-            this.startAmbientMusic();
-            this.startChimeLoop();
+            this.loadAudioAssets();
+            if (!window.BEAR_MAZE_AUDIO_ASSETS || !window.BEAR_MAZE_AUDIO_ASSETS.bgm) {
+                this.startAmbientMusic();
+                this.startChimeLoop();
+            }
         }
 
         resume() {
@@ -520,9 +740,17 @@
 
         toggleMute() {
             this.muted = !this.muted;
-            if (this.ambientGain && this.ctx) {
-                const targetVol = this.muted ? 0.0001 : 0.09;
-                this.ambientGain.gain.setValueAtTime(targetVol, this.ctx.currentTime);
+            if (this.ctx) {
+                const now = this.ctx.currentTime;
+                if (this.ambientGain) {
+                    const targetVol = this.muted ? 0.0001 : 0.09;
+                    this.ambientGain.gain.setValueAtTime(targetVol, now);
+                }
+                if (this.bgmGain) {
+                    const params = this.getTargetBgmParams(this.horrorLevel, "PATROL");
+                    const targetBgmVol = this.muted ? 0.0001 : params.gain;
+                    this.bgmGain.gain.setTargetAtTime(targetBgmVol, now, 0.05);
+                }
             }
             return this.muted;
         }
@@ -591,7 +819,7 @@
         }
 
         playEerieChime() {
-            if (this.muted || !this.ctx || this.ctx.state === "suspended") return;
+            if (this.muted || !this.ctx || this.ctx.state === "suspended" || this.bgmBuffer) return;
             try {
                 const now = this.ctx.currentTime;
                 const isHorror = this.horrorLevel > 0;
@@ -629,8 +857,15 @@
         }
 
         updateAmbience(monsterState, distTiles) {
-            if (this.muted || !this.ctx || !this.ambientFilter || !this.ambientGain) return;
+            if (this.muted || !this.ctx) return;
             const now = this.ctx.currentTime;
+            if (this.bgmBuffer && this.bgmToneFilter && this.bgmGain) {
+                const params = this.getTargetBgmParams(this.horrorLevel, monsterState);
+                this.bgmToneFilter.frequency.setTargetAtTime(params.filterFreq, now, 0.4);
+                this.bgmGain.gain.setTargetAtTime(params.gain, now, 0.35);
+                return;
+            }
+            if (!this.ambientFilter || !this.ambientGain) return;
             const isHorror = this.horrorLevel > 0;
 
             if (monsterState === "CHASE") {
@@ -645,12 +880,27 @@
             }
         }
 
-        playButtonClick() {
-            if (this.muted || !this.ctx) return;
-            this.resume();
-            const now = this.ctx.currentTime;
+        playClickSample(volume = 0.55) {
+            if (!this.ctx || !this.clickBuffer) return false;
+            const src = this.ctx.createBufferSource();
+            const gain = this.ctx.createGain();
+            src.buffer = this.clickBuffer;
+            gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+            src.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start(0);
+            return true;
+        }
 
-            // Cute bubble pop button click
+        playButtonClick() {
+            if (this.muted) return;
+            if (!this.ctx) this.init();
+            if (!this.ctx) return;
+            this.resume();
+
+            if (this.playClickSample(0.55)) return;
+
+            const now = this.ctx.currentTime;
             const osc = this.ctx.createOscillator();
             const gain = this.ctx.createGain();
             osc.type = "sine";
@@ -682,8 +932,11 @@
         }
 
         playUiConfirm() {
-            if (this.muted || !this.ctx) return;
+            if (this.muted) return;
+            if (!this.ctx) this.init();
+            if (!this.ctx) return;
             this.resume();
+            this.playClickSample(0.45);
             const now = this.ctx.currentTime;
             const chord = [523.25, 659.25, 783.99, 1046.50]; // Happy C5-E5-G5-C6 arpeggio
             chord.forEach((freq, idx) => {
@@ -1106,103 +1359,59 @@
     // 4. PROCEDURAL TEXTURE GENERATOR (VINTAGE DUSTY PINK & CREAM STRIPED WALLPAPER)
     // ==========================================
     class TextureGenerator {
+        static createCanvasCopy(srcCanvas) {
+            const cvs = document.createElement("canvas");
+            cvs.width = srcCanvas.width;
+            cvs.height = srcCanvas.height;
+            const ctx = cvs.getContext("2d");
+            ctx.drawImage(srcCanvas, 0, 0);
+            return cvs;
+        }
+
+        static makeCanvasFromImage(img, size = 512) {
+            const cvs = document.createElement("canvas");
+            cvs.width = size;
+            cvs.height = size;
+            const ctx = cvs.getContext("2d");
+            ctx.drawImage(img, 0, 0, size, size);
+            return cvs;
+        }
+
         static createWallTexture() {
             const cvs = document.createElement("canvas");
             cvs.width = 256; cvs.height = 256;
             const ctx = cvs.getContext("2d");
 
-            // Base warm cream-beige background (#dcd0c5)
-            ctx.fillStyle = "#dcd0c5";
-            ctx.fillRect(0, 0, 256, 256);
-
-            // 4 repeating vertical stripe cycles across 256px (64px per cycle)
-            // Matches reference image: Dusty Rose Pink stripe + Warm Cream stripe separated by Deep Crimson lines with beaded dots
-            const cycleW = 64;
-            for (let i = 0; i < 4; i++) {
-                const x0 = i * cycleW;
-
-                // 1. Broad Dusty Rose / Salmon Pink vertical stripe (#d68a86)
-                const pinkX = x0;
-                const pinkW = 30;
-                const pinkGrad = ctx.createLinearGradient(pinkX, 0, pinkX + pinkW, 0);
-                pinkGrad.addColorStop(0, "#cf827e");
-                pinkGrad.addColorStop(0.15, "#d88d89");
-                pinkGrad.addColorStop(0.5, "#d58985");
-                pinkGrad.addColorStop(0.85, "#d88d89");
-                pinkGrad.addColorStop(1, "#cf827e");
-                ctx.fillStyle = pinkGrad;
-                ctx.fillRect(pinkX, 0, pinkW, 256);
-
-                // Subtle lighter blush inner pinstripes near the edges of the pink stripe (#e2a39e)
-                ctx.fillStyle = "rgba(232, 172, 167, 0.75)";
-                ctx.fillRect(pinkX + 2, 0, 1.8, 256);
-                ctx.fillRect(pinkX + pinkW - 3.8, 0, 1.8, 256);
-
-                // 2. First Deep Crimson-Red Vertical Divider Stripe (#9f2e34)
-                const red1X = x0 + 30;
-                const redW = 4;
-                ctx.fillStyle = "#9f2e34";
-                ctx.fillRect(red1X, 0, redW, 256);
-
-                // Tiny beaded/stitched dots along the crimson divider line (matching reference texture detail)
-                ctx.fillStyle = "#e09f9b";
-                for (let y = 2; y < 256; y += 6) {
-                    ctx.fillRect(red1X + 0.6, y, 1.3, 2.2);
-                }
-
-                // 3. Broad Warm Cream / Ivory-Beige vertical stripe (#ddd1c6)
-                const creamX = x0 + 34;
-                const creamW = 26;
-                const creamGrad = ctx.createLinearGradient(creamX, 0, creamX + creamW, 0);
-                creamGrad.addColorStop(0, "#d4c7bc");
-                creamGrad.addColorStop(0.18, "#dfd3c8");
-                creamGrad.addColorStop(0.5, "#ddd1c6");
-                creamGrad.addColorStop(0.82, "#dfd3c8");
-                creamGrad.addColorStop(1, "#d4c7bc");
-                ctx.fillStyle = creamGrad;
-                ctx.fillRect(creamX, 0, creamW, 256);
-
-                // 4. Second Deep Crimson-Red Vertical Divider Stripe (#9f2e34)
-                const red2X = x0 + 60;
-                ctx.fillStyle = "#9f2e34";
-                ctx.fillRect(red2X, 0, redW, 256);
-
-                // Tiny beaded/stitched dots along the second crimson divider line
-                ctx.fillStyle = "#e09f9b";
-                for (let y = 5; y < 256; y += 6) {
-                    ctx.fillRect(red2X + 2.1, y, 1.3, 2.2);
-                }
+            // Fallback palette matching uploaded striped wall texture
+            const stripeWidths = [22, 16, 26, 20, 18, 26];
+            const stripeColors = ["#a85346", "#583a36", "#d89c94", "#6e463e", "#94483e", "#e2aba2"];
+            let x = 0;
+            let idx = 0;
+            while (x < 256) {
+                const w = stripeWidths[idx % stripeWidths.length];
+                ctx.fillStyle = stripeColors[idx % stripeColors.length];
+                ctx.fillRect(x, 0, w, 256);
+                x += w;
+                idx++;
             }
-
-            // Subtle matte wallpaper paper/fabric texture grain
-            for (let i = 0; i < 450; i++) {
-                const gx = Math.random() * 256;
-                const gy = Math.random() * 256;
-                ctx.fillStyle = (i % 2 === 0) ? "rgba(255, 245, 238, 0.05)" : "rgba(80, 30, 30, 0.045)";
-                ctx.fillRect(gx, gy, 2, 2);
-            }
-
-            // Subtle warm top molding & bottom baseboard trim for 3D depth
-            ctx.fillStyle = "rgba(75, 28, 32, 0.28)";
-            ctx.fillRect(0, 0, 256, 6);
-            ctx.fillRect(0, 246, 256, 10);
-            ctx.fillStyle = "rgba(159, 46, 52, 0.45)";
-            ctx.fillRect(0, 244, 256, 2);
-
             return cvs;
         }
 
-        static createHorrorWallTexture(intensity = 1) {
-            // Base vintage striped wallpaper
-            const cvs = TextureGenerator.createWallTexture();
+        static createBloodyTexture(baseCanvas, surfaceType = "wall", intensity = 1) {
+            const cvs = TextureGenerator.createCanvasCopy(baseCanvas);
+            const size = cvs.width;
+            const s = size / 256;
             const ctx = cvs.getContext("2d");
 
-            // Aged grim wash over wallpaper so blood splatters stand out darkly
-            ctx.fillStyle = intensity > 1 ? "rgba(22, 6, 10, 0.34)" : "rgba(32, 10, 14, 0.22)";
-            ctx.fillRect(0, 0, 256, 256);
+            // Aged grim wash so blood stands out crisply against walls, floor, and ceiling
+            const washAlpha = surfaceType === "wall"
+                ? (intensity > 1 ? 0.34 : 0.22)
+                : (surfaceType === "floor" ? (intensity > 1 ? 0.36 : 0.24) : (intensity > 1 ? 0.42 : 0.28));
+            ctx.fillStyle = `rgba(18, 4, 8, ${washAlpha})`;
+            ctx.fillRect(0, 0, size, size);
 
-            // Deterministic pseudo-random helper for consistent curated blood splatters
-            let seed = intensity > 1 ? 9137 : 4821;
+            const typeOffset = surfaceType === "floor" ? 131 : (surfaceType === "ceiling" ? 277 : 0);
+            let seed = (intensity > 1 ? 9137 : 4821) + typeOffset;
             const rand = () => {
                 seed = (seed * 1664525 + 1013904223) >>> 0;
                 return seed / 4294967296;
@@ -1210,27 +1419,26 @@
 
             const drawBloodDrip = (x, yStart, length, width, alpha) => {
                 const grad = ctx.createLinearGradient(x, yStart, x, yStart + length);
-                grad.addColorStop(0, `rgba(115, 6, 16, ${alpha})`);
-                grad.addColorStop(0.7, `rgba(82, 4, 12, ${alpha * 0.9})`);
-                grad.addColorStop(1, `rgba(52, 2, 8, ${alpha})`);
+                grad.addColorStop(0, `rgba(122, 6, 16, ${alpha})`);
+                grad.addColorStop(0.7, `rgba(86, 4, 12, ${alpha * 0.92})`);
+                grad.addColorStop(1, `rgba(48, 2, 7, ${alpha})`);
                 ctx.fillStyle = grad;
 
                 ctx.beginPath();
                 ctx.moveTo(x - width * 0.5, yStart);
                 ctx.lineTo(x + width * 0.5, yStart);
-                ctx.lineTo(x + width * 0.35, yStart + length);
+                ctx.lineTo(x + width * 0.34, yStart + length);
                 ctx.arc(x, yStart + length, width * 0.48, 0, Math.PI * 2);
                 ctx.fill();
             };
 
-            const drawBloodSplatter = (cx, cy, radius, droplets) => {
-                // Main irregular crimson blotch
-                ctx.fillStyle = "rgba(110, 7, 17, 0.88)";
+            const drawBloodSplatter = (cx, cy, radius, droplets, withDrips = true) => {
+                ctx.fillStyle = "rgba(116, 6, 16, 0.88)";
                 ctx.beginPath();
-                const points = 12;
+                const points = 13;
                 for (let i = 0; i <= points; i++) {
                     const ang = (i / points) * Math.PI * 2;
-                    const r = radius * (0.65 + rand() * 0.55);
+                    const r = radius * (0.62 + rand() * 0.58);
                     const px = cx + Math.cos(ang) * r;
                     const py = cy + Math.sin(ang) * r;
                     if (i === 0) ctx.moveTo(px, py);
@@ -1239,105 +1447,141 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Darker dried clot core
-                ctx.fillStyle = "rgba(56, 2, 9, 0.78)";
+                // Dark dried clot core
+                ctx.fillStyle = "rgba(54, 2, 8, 0.82)";
                 ctx.beginPath();
-                ctx.arc(cx + (rand() - 0.5) * radius * 0.3, cy + (rand() - 0.5) * radius * 0.3, radius * 0.42, 0, Math.PI * 2);
+                ctx.arc(
+                    cx + (rand() - 0.5) * radius * 0.3,
+                    cy + (rand() - 0.5) * radius * 0.3,
+                    radius * 0.44,
+                    0, Math.PI * 2
+                );
                 ctx.fill();
 
-                // Radiating small spray droplets
+                // Spray droplets
                 for (let d = 0; d < droplets; d++) {
                     const ang = rand() * Math.PI * 2;
-                    const dist = radius * (1.05 + rand() * 1.45);
+                    const dist = radius * (1.05 + rand() * 1.5);
                     const dx = cx + Math.cos(ang) * dist;
                     const dy = cy + Math.sin(ang) * dist;
-                    const dr = 1.4 + rand() * 3.6;
-                    ctx.fillStyle = rand() > 0.4 ? "rgba(128, 10, 22, 0.85)" : "rgba(68, 4, 12, 0.8)";
+                    const dr = (1.4 + rand() * 3.8) * s;
+                    ctx.fillStyle = rand() > 0.38 ? "rgba(136, 8, 20, 0.86)" : "rgba(66, 3, 11, 0.82)";
                     ctx.beginPath();
                     ctx.arc(dx, dy, dr, 0, Math.PI * 2);
                     ctx.fill();
                 }
 
-                // Dripping streaks below the splatter
-                const numDrips = 2 + Math.floor(rand() * 3);
-                for (let k = 0; k < numDrips; k++) {
-                    const dx = cx + (rand() - 0.5) * radius * 1.1;
-                    const dLen = 20 + rand() * (55 * intensity);
-                    drawBloodDrip(dx, cy + radius * 0.4, dLen, 2.5 + rand() * 3.5, 0.85);
+                if (withDrips) {
+                    const numDrips = 2 + Math.floor(rand() * 3);
+                    for (let k = 0; k < numDrips; k++) {
+                        const dx = cx + (rand() - 0.5) * radius * 1.1;
+                        const dLen = (20 + rand() * (56 * intensity)) * s;
+                        drawBloodDrip(dx, cy + radius * 0.35, dLen, (2.4 + rand() * 3.5) * s, 0.86);
+                    }
                 }
             };
 
-            // Top molding blood drips
-            const topDrips = intensity > 1 ? 16 : 10;
-            for (let i = 0; i < topDrips; i++) {
-                const x = 10 + rand() * 236;
-                const len = 18 + rand() * (85 * intensity);
-                drawBloodDrip(x, 4, len, 2.2 + rand() * 4.2, 0.86);
+            if (surfaceType === "wall") {
+                const topDrips = intensity > 1 ? 18 : 11;
+                for (let i = 0; i < topDrips; i++) {
+                    const x = (10 + rand() * 236) * s;
+                    const len = (20 + rand() * (88 * intensity)) * s;
+                    drawBloodDrip(x, 3 * s, len, (2.2 + rand() * 4.2) * s, 0.88);
+                }
+
+                drawBloodSplatter(62 * s, 92 * s, 19 * Math.min(intensity, 1.3) * s, 15, true);
+                drawBloodSplatter(178 * s, 134 * s, 23 * Math.min(intensity, 1.3) * s, 18, true);
+                drawBloodSplatter(116 * s, 198 * s, 16 * Math.min(intensity, 1.25) * s, 12, true);
+                if (intensity > 1) {
+                    drawBloodSplatter(212 * s, 68 * s, 20 * s, 16, true);
+                    drawBloodSplatter(38 * s, 186 * s, 18 * s, 14, true);
+                }
+
+                // Smeared claw/hand drag marks
+                ctx.strokeStyle = "rgba(92, 5, 13, 0.78)";
+                ctx.lineCap = "round";
+                for (let m = 0; m < (intensity > 1 ? 6 : 4); m++) {
+                    const sx = (34 + m * 14 + rand() * 6) * s;
+                    const sy = (102 + rand() * 26) * s;
+                    ctx.lineWidth = (2.6 + rand() * 2.1) * s;
+                    ctx.beginPath();
+                    ctx.moveTo(sx, sy);
+                    ctx.quadraticCurveTo(sx + 8 * s, sy + 28 * s, sx + 3 * s, sy + (52 + rand() * 22) * s);
+                    ctx.stroke();
+                }
+
+                const topShade = ctx.createLinearGradient(0, 0, 0, 48 * s);
+                topShade.addColorStop(0, "rgba(10, 2, 4, 0.52)");
+                topShade.addColorStop(1, "rgba(10, 2, 4, 0)");
+                ctx.fillStyle = topShade;
+                ctx.fillRect(0, 0, size, 48 * s);
+
+                const botShade = ctx.createLinearGradient(0, 200 * s, 0, size);
+                botShade.addColorStop(0, "rgba(10, 2, 4, 0)");
+                botShade.addColorStop(1, "rgba(10, 2, 4, 0.60)");
+                ctx.fillStyle = botShade;
+                ctx.fillRect(0, 200 * s, size, size - 200 * s);
+            } else if (surfaceType === "floor") {
+                // Coagulated floor blood pools & drag streaks
+                drawBloodSplatter(68 * s, 82 * s, 24 * Math.min(intensity, 1.35) * s, 16, false);
+                drawBloodSplatter(182 * s, 168 * s, 26 * Math.min(intensity, 1.35) * s, 18, false);
+                drawBloodSplatter(128 * s, 46 * s, 16 * Math.min(intensity, 1.25) * s, 12, false);
+                drawBloodSplatter(52 * s, 204 * s, 18 * Math.min(intensity, 1.25) * s, 12, false);
+                if (intensity > 1) {
+                    drawBloodSplatter(208 * s, 64 * s, 22 * s, 16, false);
+                    drawBloodSplatter(126 * s, 134 * s, 21 * s, 16, false);
+                }
+
+                // Smeared blood trails dragged across wood planks
+                ctx.strokeStyle = "rgba(84, 5, 13, 0.72)";
+                ctx.lineCap = "round";
+                const trails = intensity > 1 ? 5 : 3;
+                for (let t = 0; t < trails; t++) {
+                    const tx = (36 + rand() * 140) * s;
+                    const ty = (40 + rand() * 170) * s;
+                    ctx.lineWidth = (4 + rand() * 5) * s;
+                    ctx.beginPath();
+                    ctx.moveTo(tx, ty);
+                    ctx.quadraticCurveTo(tx + (30 + rand() * 40) * s, ty + (rand() - 0.5) * 30 * s, tx + (58 + rand() * 44) * s, ty + (rand() - 0.5) * 26 * s);
+                    ctx.stroke();
+                }
+            } else {
+                // Horror ceiling blood seepage patches & splatters
+                drawBloodSplatter(76 * s, 72 * s, 22 * Math.min(intensity, 1.35) * s, 14, false);
+                drawBloodSplatter(186 * s, 152 * s, 25 * Math.min(intensity, 1.35) * s, 16, false);
+                drawBloodSplatter(112 * s, 206 * s, 18 * Math.min(intensity, 1.25) * s, 12, false);
+                if (intensity > 1) {
+                    drawBloodSplatter(48 * s, 178 * s, 22 * s, 16, false);
+                    drawBloodSplatter(196 * s, 54 * s, 20 * s, 14, false);
+                }
+
+                // Subtle bloody seepage veins across ceiling
+                ctx.strokeStyle = "rgba(74, 3, 10, 0.68)";
+                ctx.lineCap = "round";
+                for (let v = 0; v < (intensity > 1 ? 8 : 5); v++) {
+                    const vx = rand() * size;
+                    const vy = rand() * size;
+                    ctx.lineWidth = (1.8 + rand() * 2.6) * s;
+                    ctx.beginPath();
+                    ctx.moveTo(vx, vy);
+                    ctx.lineTo(vx + (rand() - 0.5) * 65 * s, vy + (rand() - 0.5) * 65 * s);
+                    ctx.stroke();
+                }
             }
-
-            // Main splatters on wall
-            drawBloodSplatter(62, 92, 18 * Math.min(intensity, 1.25), 14);
-            drawBloodSplatter(178, 134, 22 * Math.min(intensity, 1.25), 18);
-            drawBloodSplatter(116, 198, 15 * Math.min(intensity, 1.2), 12);
-            if (intensity > 1) {
-                drawBloodSplatter(212, 68, 19, 16);
-                drawBloodSplatter(38, 186, 17, 14);
-            }
-
-            // Smeared claw/hand drag marks
-            ctx.strokeStyle = "rgba(88, 6, 14, 0.72)";
-            ctx.lineCap = "round";
-            for (let s = 0; s < (intensity > 1 ? 6 : 4); s++) {
-                const sx = 35 + s * 14 + rand() * 6;
-                const sy = 105 + rand() * 25;
-                ctx.lineWidth = 2.6 + rand() * 2;
-                ctx.beginPath();
-                ctx.moveTo(sx, sy);
-                ctx.quadraticCurveTo(sx + 8, sy + 28, sx + 3, sy + 52 + rand() * 20);
-                ctx.stroke();
-            }
-
-            // Darker top & bottom grime gradient
-            const topShade = ctx.createLinearGradient(0, 0, 0, 48);
-            topShade.addColorStop(0, "rgba(10, 2, 4, 0.55)");
-            topShade.addColorStop(1, "rgba(10, 2, 4, 0)");
-            ctx.fillStyle = topShade;
-            ctx.fillRect(0, 0, 256, 48);
-
-            const botShade = ctx.createLinearGradient(0, 200, 0, 256);
-            botShade.addColorStop(0, "rgba(10, 2, 4, 0)");
-            botShade.addColorStop(1, "rgba(10, 2, 4, 0.62)");
-            ctx.fillStyle = botShade;
-            ctx.fillRect(0, 200, 256, 56);
 
             return cvs;
         }
 
-        static createHorrorFloorTexture() {
-            const cvs = TextureGenerator.createFloorTexture();
-            const ctx = cvs.getContext("2d");
-            ctx.fillStyle = "rgba(16, 5, 8, 0.42)";
-            ctx.fillRect(0, 0, 256, 256);
-
-            // Dried blood stains on floor planks
-            ctx.fillStyle = "rgba(85, 6, 14, 0.62)";
-            [[72, 92, 18], [186, 174, 22], [134, 52, 12]].forEach(([x, y, r]) => {
-                ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.beginPath();
-                ctx.arc(x + r * 0.8, y + r * 0.4, r * 0.35, 0, Math.PI * 2);
-                ctx.fill();
-            });
-            return cvs;
+        static createHorrorWallTexture(intensity = 1, baseCanvas = null) {
+            return TextureGenerator.createBloodyTexture(baseCanvas || TextureGenerator.createWallTexture(), "wall", intensity);
         }
 
-        static createHorrorCeilingTexture() {
-            const cvs = TextureGenerator.createCeilingTexture();
-            const ctx = cvs.getContext("2d");
-            ctx.fillStyle = "rgba(12, 4, 6, 0.52)";
-            ctx.fillRect(0, 0, 256, 256);
-            return cvs;
+        static createHorrorFloorTexture(intensity = 1, baseCanvas = null) {
+            return TextureGenerator.createBloodyTexture(baseCanvas || TextureGenerator.createFloorTexture(), "floor", intensity);
+        }
+
+        static createHorrorCeilingTexture(intensity = 1, baseCanvas = null) {
+            return TextureGenerator.createBloodyTexture(baseCanvas || TextureGenerator.createCeilingTexture(), "ceiling", intensity);
         }
 
         static createFloorTexture() {
@@ -1345,35 +1589,19 @@
             cvs.width = 256; cvs.height = 256;
             const ctx = cvs.getContext("2d");
 
-            // Cozy warm rosewood & walnut parquet floor (not too bright, complements wallpaper)
-            const size = 128;
-            const tileColors = [
-                ["#5c3d3b", "#4e3331"],
-                ["#4e3331", "#5c3d3b"]
-            ];
+            // Fallback palette matching uploaded wood plank grid texture
+            ctx.fillStyle = "#6c3624";
+            ctx.fillRect(0, 0, 256, 256);
 
-            for (let r = 0; r < 2; r++) {
-                for (let c = 0; c < 2; c++) {
-                    ctx.fillStyle = tileColors[r][c];
-                    ctx.fillRect(c * size, r * size, size, size);
+            ctx.fillStyle = "#3c1a10";
+            for (let x = 0; x < 256; x += 85) ctx.fillRect(x, 0, 8, 256);
+            ctx.fillRect(0, 122, 256, 10);
 
-                    ctx.strokeStyle = "#382221";
-                    ctx.lineWidth = 4;
-                    ctx.strokeRect(c * size + 2, r * size + 2, size - 4, size - 4);
-
-                    // Subtle dusty-rose inner border line
-                    ctx.strokeStyle = "rgba(214, 138, 134, 0.22)";
-                    ctx.lineWidth = 1.5;
-                    ctx.strokeRect(c * size + 8, r * size + 8, size - 16, size - 16);
-                }
-            }
-
-            // Soft wood grain texture
-            for (let i = 0; i < 120; i++) {
+            for (let i = 0; i < 60; i++) {
                 const x = Math.random() * 256;
                 const y = Math.random() * 256;
-                ctx.fillStyle = (i % 2 === 0) ? "rgba(220, 185, 175, 0.06)" : "rgba(30, 14, 14, 0.12)";
-                ctx.fillRect(x, y, 14 + Math.random() * 20, 2);
+                ctx.fillStyle = (i % 2 === 0) ? "rgba(180, 108, 78, 0.16)" : "rgba(40, 16, 10, 0.22)";
+                ctx.fillRect(x, y, 3, 18 + Math.random() * 34);
             }
             return cvs;
         }
@@ -1383,21 +1611,17 @@
             cvs.width = 256; cvs.height = 256;
             const ctx = cvs.getContext("2d");
 
-            // Warm dim rosewood/plaster coffered ceiling (cozy and not glaring)
-            ctx.fillStyle = "#3d2a2c";
+            // Fallback palette matching uploaded deep burgundy/maroon fleck ceiling texture
+            ctx.fillStyle = "#5a2228";
             ctx.fillRect(0, 0, 256, 256);
 
-            const plankH = 32;
-            for (let y = 0; y < 256; y += plankH) {
-                ctx.fillStyle = (y / plankH) % 2 === 0 ? "#473234" : "#3c292b";
-                ctx.fillRect(0, y + 2, 256, plankH - 4);
-
-                ctx.strokeStyle = "rgba(25, 14, 16, 0.55)";
-                ctx.lineWidth = 2;
+            for (let i = 0; i < 180; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                ctx.fillStyle = "rgba(38, 10, 14, 0.45)";
                 ctx.beginPath();
-                ctx.moveTo(0, y);
-                ctx.lineTo(256, y);
-                ctx.stroke();
+                ctx.ellipse(x, y, 1.5, 4.5, Math.random() * Math.PI, 0, Math.PI * 2);
+                ctx.fill();
             }
             return cvs;
         }
@@ -1457,6 +1681,272 @@
             }
 
             return cvs;
+        }
+
+        static createSolidWhiteTexture() {
+            const cvs = document.createElement("canvas");
+            cvs.width = 4; cvs.height = 4;
+            const ctx = cvs.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, 4, 4);
+            return cvs;
+        }
+    }
+
+    // ==========================================
+    // 4B. WAVEFRONT OBJ LOADER & EAR-CLIPPING TRIANGULATOR
+    // ==========================================
+    const OBJ_MATERIAL_COLORS = {
+        ijo: [0.16, 0.90, 0.48, 1.0],
+        kuning: [1.0, 0.80, 0.14, 1.0],
+        merah: [1.0, 0.22, 0.36, 1.0],
+        pink: [1.0, 0.74, 0.87, 1.0],
+        "pink.001": [0.96, 0.50, 0.72, 1.0],
+        putih: [0.97, 0.94, 0.96, 1.0],
+        default: [0.95, 0.95, 0.95, 1.0]
+    };
+
+    class ObjModelLoader {
+        static resolveIndex(rawToken, totalLen) {
+            if (!rawToken) return -1;
+            const idx = parseInt(rawToken, 10);
+            if (Number.isNaN(idx) || idx === 0) return -1;
+            return idx > 0 ? idx - 1 : totalLen + idx;
+        }
+
+        static computeNewellNormal(pts) {
+            let nx = 0, ny = 0, nz = 0;
+            const n = pts.length;
+            for (let i = 0; i < n; i++) {
+                const a = pts[i];
+                const b = pts[(i + 1) % n];
+                nx += (a[1] - b[1]) * (a[2] + b[2]);
+                ny += (a[2] - b[2]) * (a[0] + b[0]);
+                nz += (a[0] - b[0]) * (a[1] + b[1]);
+            }
+            const len = Math.hypot(nx, ny, nz);
+            if (len < 1e-8) return null;
+            return [nx / len, ny / len, nz / len];
+        }
+
+        static buildPlaneBasis(normal) {
+            const ref = Math.abs(normal[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0];
+            let vx = normal[1] * ref[2] - normal[2] * ref[1];
+            let vy = normal[2] * ref[0] - normal[0] * ref[2];
+            let vz = normal[0] * ref[1] - normal[1] * ref[0];
+            const vLen = Math.hypot(vx, vy, vz) || 1;
+            vx /= vLen; vy /= vLen; vz /= vLen;
+
+            const ux = vy * normal[2] - vz * normal[1];
+            const uy = vz * normal[0] - vx * normal[2];
+            const uz = vx * normal[1] - vy * normal[0];
+            return { u: [ux, uy, uz], v: [vx, vy, vz] };
+        }
+
+        static triangulatePolygon(pts) {
+            const n = pts.length;
+            if (n < 3) return [];
+            if (n === 3) return [[0, 1, 2]];
+
+            const normal = ObjModelLoader.computeNewellNormal(pts);
+            if (!normal) {
+                const fan = [];
+                for (let i = 1; i < n - 1; i++) fan.push([0, i, i + 1]);
+                return fan;
+            }
+
+            const { u, v } = ObjModelLoader.buildPlaneBasis(normal);
+            const origin = pts[0];
+            const pts2d = new Array(n);
+            for (let i = 0; i < n; i++) {
+                const dx = pts[i][0] - origin[0];
+                const dy = pts[i][1] - origin[1];
+                const dz = pts[i][2] - origin[2];
+                pts2d[i] = [dx * u[0] + dy * u[1] + dz * u[2], dx * v[0] + dy * v[1] + dz * v[2]];
+            }
+
+            let area2 = 0;
+            for (let i = 0; i < n; i++) {
+                const p0 = pts2d[i];
+                const p1 = pts2d[(i + 1) % n];
+                area2 += p0[0] * p1[1] - p1[0] * p0[1];
+            }
+
+            const work = [];
+            for (let i = 0; i < n; i++) work.push(i);
+            const flipped = area2 < 0;
+            if (flipped) work.reverse();
+
+            const cross2 = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            const pointInTri = (p, a, b, c) =>
+                cross2(a, b, p) >= -1e-7 && cross2(b, c, p) >= -1e-7 && cross2(c, a, p) >= -1e-7;
+
+            const triangles = [];
+            let guard = 0;
+            const maxGuard = n * n + 10;
+            while (work.length > 3 && guard++ < maxGuard) {
+                const m = work.length;
+                let clipped = false;
+                for (let i = 0; i < m; i++) {
+                    const ia = work[(i - 1 + m) % m];
+                    const ib = work[i];
+                    const ic = work[(i + 1) % m];
+                    const a = pts2d[ia], b = pts2d[ib], c = pts2d[ic];
+                    if (cross2(a, b, c) <= 1e-8) continue;
+
+                    let hasInside = false;
+                    for (let j = 0; j < m; j++) {
+                        const ij = work[j];
+                        if (ij === ia || ij === ib || ij === ic) continue;
+                        const pj = pts2d[ij];
+                        if (Math.hypot(pj[0] - a[0], pj[1] - a[1]) < 1e-7 ||
+                            Math.hypot(pj[0] - b[0], pj[1] - b[1]) < 1e-7 ||
+                            Math.hypot(pj[0] - c[0], pj[1] - c[1]) < 1e-7) continue;
+                        if (pointInTri(pj, a, b, c)) {
+                            hasInside = true;
+                            break;
+                        }
+                    }
+
+                    if (!hasInside) {
+                        triangles.push(flipped ? [ia, ic, ib] : [ia, ib, ic]);
+                        work.splice(i, 1);
+                        clipped = true;
+                        break;
+                    }
+                }
+                if (!clipped) break;
+            }
+
+            if (work.length === 3) {
+                triangles.push(flipped ? [work[0], work[2], work[1]] : [work[0], work[1], work[2]]);
+            } else if (work.length > 3) {
+                for (let i = 1; i < work.length - 1; i++) {
+                    triangles.push(flipped ? [work[0], work[i + 1], work[i]] : [work[0], work[i], work[i + 1]]);
+                }
+            }
+            return triangles;
+        }
+
+        static createGLSubMesh(gl, material, verts, inds) {
+            const vbo = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+
+            const ibo = gl.createBuffer();
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(inds), gl.STATIC_DRAW);
+
+            return { material, vbo, ibo, count: inds.length };
+        }
+
+        static buildFromObjText(gl, objText, options = {}) {
+            const positions = [];
+            const normals = [];
+            const texcoords = [];
+            const rawFaces = [];
+            let currentMtl = "default";
+
+            const lines = objText.split(/\r?\n/);
+            for (let l = 0; l < lines.length; l++) {
+                const trimmed = lines[l].trim();
+                if (!trimmed || trimmed.startsWith("#")) continue;
+
+                if (trimmed.startsWith("v ")) {
+                    const parts = trimmed.slice(2).trim().split(/\s+/);
+                    positions.push([parseFloat(parts[0]), parseFloat(parts[1]), parseFloat(parts[2])]);
+                } else if (trimmed.startsWith("vn ")) {
+                    const parts = trimmed.slice(3).trim().split(/\s+/);
+                    normals.push([parseFloat(parts[0]), parseFloat(parts[1]), parseFloat(parts[2])]);
+                } else if (trimmed.startsWith("vt ")) {
+                    const parts = trimmed.slice(3).trim().split(/\s+/);
+                    texcoords.push([parseFloat(parts[0]) || 0, parseFloat(parts[1]) || 0]);
+                } else if (trimmed.startsWith("usemtl ")) {
+                    currentMtl = trimmed.slice(7).trim() || "default";
+                } else if (trimmed.startsWith("f ")) {
+                    const tokens = trimmed.slice(2).trim().split(/\s+/);
+                    const corners = [];
+                    for (let i = 0; i < tokens.length; i++) {
+                        const segs = tokens[i].split("/");
+                        const vi = ObjModelLoader.resolveIndex(segs[0], positions.length);
+                        const vti = segs.length > 1 ? ObjModelLoader.resolveIndex(segs[1], texcoords.length) : -1;
+                        const vni = segs.length > 2 ? ObjModelLoader.resolveIndex(segs[2], normals.length) : -1;
+                        if (vi >= 0 && vi < positions.length) {
+                            corners.push({ vi, vti, vni });
+                        }
+                    }
+                    if (corners.length >= 3) {
+                        rawFaces.push({ mtl: currentMtl, corners });
+                    }
+                }
+            }
+
+            if (options.centerGeometry && positions.length > 0) {
+                let minX = Infinity, maxX = -Infinity;
+                let minY = Infinity, maxY = -Infinity;
+                let minZ = Infinity, maxZ = -Infinity;
+                for (let i = 0; i < positions.length; i++) {
+                    const p = positions[i];
+                    if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+                    if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+                    if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
+                }
+                const cx = (minX + maxX) * 0.5;
+                const cy = (minY + maxY) * 0.5;
+                const cz = (minZ + maxZ) * 0.5;
+                for (let i = 0; i < positions.length; i++) {
+                    positions[i] = [positions[i][0] - cx, positions[i][1] - cy, positions[i][2] - cz];
+                }
+            }
+
+            const buckets = new Map();
+            const getBucket = (mtl) => {
+                if (!buckets.has(mtl)) buckets.set(mtl, { verts: [], inds: [], vertMap: new Map() });
+                return buckets.get(mtl);
+            };
+
+            for (let f = 0; f < rawFaces.length; f++) {
+                const face = rawFaces[f];
+                const bucket = getBucket(face.mtl);
+                const polyPts = face.corners.map((c) => positions[c.vi]);
+                const fallbackNorm = ObjModelLoader.computeNewellNormal(polyPts) || [0, 1, 0];
+                const cornerIndices = new Array(face.corners.length);
+
+                for (let i = 0; i < face.corners.length; i++) {
+                    const c = face.corners[i];
+                    const n = (c.vni >= 0 && normals[c.vni]) ? normals[c.vni] : fallbackNorm;
+                    const uv = (c.vti >= 0 && texcoords[c.vti]) ? texcoords[c.vti] : [0, 0];
+                    const key = c.vni >= 0
+                        ? `${c.vi}|${c.vti}|${c.vni}`
+                        : `${c.vi}|${c.vti}|${n[0].toFixed(3)},${n[1].toFixed(3)},${n[2].toFixed(3)}`;
+
+                    let vIdx = bucket.vertMap.get(key);
+                    if (vIdx === undefined) {
+                        const p = positions[c.vi];
+                        vIdx = bucket.verts.length / 8;
+                        bucket.verts.push(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1]);
+                        bucket.vertMap.set(key, vIdx);
+                    }
+                    cornerIndices[i] = vIdx;
+                }
+
+                const tris = ObjModelLoader.triangulatePolygon(polyPts);
+                for (let t = 0; t < tris.length; t++) {
+                    bucket.inds.push(
+                        cornerIndices[tris[t][0]],
+                        cornerIndices[tris[t][1]],
+                        cornerIndices[tris[t][2]]
+                    );
+                }
+            }
+
+            const groups = [];
+            buckets.forEach((b, mtl) => {
+                if (b.inds.length > 0) {
+                    groups.push(ObjModelLoader.createGLSubMesh(gl, mtl, b.verts, b.inds));
+                }
+            });
+            return { groups };
         }
     }
 
@@ -1620,17 +2110,46 @@
                 wallHard: this.createGLTexture(TextureGenerator.createHorrorWallTexture(1)),
                 wallVeryHard: this.createGLTexture(TextureGenerator.createHorrorWallTexture(2.2)),
                 floor: this.createGLTexture(TextureGenerator.createFloorTexture()),
-                floorHorror: this.createGLTexture(TextureGenerator.createHorrorFloorTexture()),
+                floorHard: this.createGLTexture(TextureGenerator.createHorrorFloorTexture(1)),
+                floorVeryHard: this.createGLTexture(TextureGenerator.createHorrorFloorTexture(2.0)),
                 ceiling: this.createGLTexture(TextureGenerator.createCeilingTexture()),
-                ceilingHorror: this.createGLTexture(TextureGenerator.createHorrorCeilingTexture()),
+                ceilingHard: this.createGLTexture(TextureGenerator.createHorrorCeilingTexture(1)),
+                ceilingVeryHard: this.createGLTexture(TextureGenerator.createHorrorCeilingTexture(2.0)),
                 door: this.createGLTexture(TextureGenerator.createDoorTexture()),
-                monster: this.createGLTexture(TextureGenerator.createMonsterTexture())
+                monster: this.createGLTexture(TextureGenerator.createMonsterTexture()),
+                white: this.createGLTexture(TextureGenerator.createSolidWhiteTexture())
             };
+
+            this.loadUploadedLevelTextures();
         }
 
-        createGLTexture(image) {
+        loadUploadedLevelTextures() {
+            const texData = window.BEAR_MAZE_TEXTURE_DATA;
+            if (!texData) return;
+
+            ["wall", "floor", "ceiling"].forEach((kind) => {
+                const dataUrl = texData[kind];
+                if (!dataUrl) return;
+                const img = new Image();
+                img.onload = () => {
+                    const cleanCanvas = TextureGenerator.makeCanvasFromImage(img, 512);
+                    this.updateGLTexture(this.textures[kind], cleanCanvas);
+                    this.updateGLTexture(
+                        this.textures[kind + "Hard"],
+                        TextureGenerator.createBloodyTexture(cleanCanvas, kind, 1.0)
+                    );
+                    this.updateGLTexture(
+                        this.textures[kind + "VeryHard"],
+                        TextureGenerator.createBloodyTexture(cleanCanvas, kind, kind === "wall" ? 2.2 : 2.0)
+                    );
+                };
+                img.src = dataUrl;
+            });
+        }
+
+        updateGLTexture(tex, image) {
+            if (!tex) return;
             const gl = this.gl;
-            const tex = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, tex);
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
@@ -1640,12 +2159,37 @@
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
             gl.generateMipmap(gl.TEXTURE_2D);
             gl.bindTexture(gl.TEXTURE_2D, null);
+        }
+
+        createGLTexture(image) {
+            const tex = this.gl.createTexture();
+            this.updateGLTexture(tex, image);
             return tex;
         }
 
         initMeshBuffers() {
             this.cubeMesh = this.buildCubeMesh();
             this.keyMesh = this.buildKeyMesh();
+            this.objModels = this.buildObjModels();
+        }
+
+        buildObjModels() {
+            const rawAssets = window.BEAR_MAZE_OBJ_ASSETS;
+            if (!rawAssets) return {};
+            return {
+                gerbang: rawAssets.gerbang
+                    ? ObjModelLoader.buildFromObjText(this.gl, rawAssets.gerbang, { centerGeometry: false })
+                    : null,
+                kunci_ijo: rawAssets.kunci_ijo
+                    ? ObjModelLoader.buildFromObjText(this.gl, rawAssets.kunci_ijo, { centerGeometry: true })
+                    : null,
+                kunci_kuning: rawAssets.kunci_kuning
+                    ? ObjModelLoader.buildFromObjText(this.gl, rawAssets.kunci_kuning, { centerGeometry: true })
+                    : null,
+                kunci_merah: rawAssets.kunci_merah
+                    ? ObjModelLoader.buildFromObjText(this.gl, rawAssets.kunci_merah, { centerGeometry: true })
+                    : null
+            };
         }
 
         buildCubeMesh() {
@@ -1831,6 +2375,7 @@
 
         beginFrame(cameraPos, cameraYaw, lightFlicker, diffConfig = DIFFICULTY_CONFIGS.normal) {
             const gl = this.gl;
+            this.currentHorrorLevel = diffConfig.horrorLevel || 0;
             this.resize();
 
             gl.enable(gl.DEPTH_TEST);
@@ -1894,7 +2439,7 @@
         }
 
         /**
-         * Renders "Berry si Beruang Pink" — Cute 3D Pink Teddy Bear!
+         * Renders "Pinky si Beruang Pink" — Cute 3D Pink Teddy Bear!
          */
         drawMonster(monster, time, diffConfig = DIFFICULTY_CONFIGS.normal) {
             const baseMat = Mat4.create();
@@ -1997,24 +2542,134 @@
             drawBox([tailWag, 0.88, -0.52], [0.30, 0.30, 0.28], [0, 0, 0], creamPink, 0.2);
         }
 
+        drawObjModel(model, modelMatrix, overrides = null) {
+            if (!model || !model.groups) return;
+            for (const group of model.groups) {
+                const ov = overrides && overrides[group.material];
+                if (ov && ov.skip) continue;
+                const mat = (ov && ov.matrix) ? ov.matrix : modelMatrix;
+                const tex = (ov && ov.texture) ? ov.texture : this.textures.white;
+                const tint = (ov && ov.tint) ? ov.tint : (OBJ_MATERIAL_COLORS[group.material] || OBJ_MATERIAL_COLORS.default);
+                const emissive = (ov && ov.emissive !== undefined) ? ov.emissive : 0.08;
+                this.drawMesh(group, tex, mat, tint, emissive);
+            }
+        }
+
         drawKey(key, time) {
             const m = Mat4.create();
             Mat4.identity(m);
             const bob = Math.sin(time * 2.8 + key.id) * 0.14;
+
+            const models = this.objModels || {};
+            const objModel = key.id === 1
+                ? models.kunci_ijo
+                : (key.id === 2 ? models.kunci_kuning : models.kunci_merah);
+
+            if (objModel) {
+                Mat4.translate(m, m, [key.x, key.y + 0.14 + bob, key.z]);
+                Mat4.rotateY(m, m, time * 2.0 + key.id);
+                Mat4.scale(m, m, [1.15, 1.15, 1.85]);
+
+                const isCursed = key.id === 4;
+                const pulse = isCursed
+                    ? 0.42 + Math.sin(time * 5.2) * 0.22
+                    : 0.34 + Math.sin(time * 3.4 + key.id) * 0.10;
+                const overrides = isCursed
+                    ? {
+                        merah: { tint: [0.95, 0.04, 0.12, 1.0], emissive: pulse + 0.12 },
+                        putih: { tint: [0.86, 0.62, 0.66, 1.0], emissive: pulse * 0.7 }
+                    }
+                    : {
+                        ijo: { tint: OBJ_MATERIAL_COLORS.ijo, emissive: pulse },
+                        kuning: { tint: OBJ_MATERIAL_COLORS.kuning, emissive: pulse },
+                        merah: { tint: OBJ_MATERIAL_COLORS.merah, emissive: pulse },
+                        putih: { tint: OBJ_MATERIAL_COLORS.putih, emissive: pulse * 0.75 }
+                    };
+
+                this.drawObjModel(objModel, m, overrides);
+                return;
+            }
+
             Mat4.translate(m, m, [key.x, key.y + bob, key.z]);
             Mat4.rotateY(m, m, time * 2.0 + key.id);
             Mat4.scale(m, m, [1.45, 1.45, 1.45]);
-
             this.drawMesh(this.keyMesh, this.textures.wall, m, key.color, 0.85);
         }
 
-        drawExitGate(gate, time, keysCount, keysRequired = 3) {
+        drawExitGate(gate, time, keysCount, keysRequired = 3, collectedKeyIds = null) {
             const m = Mat4.create();
             Mat4.identity(m);
             Mat4.translate(m, m, [gate.x, gate.y, gate.z]);
             Mat4.rotateY(m, m, gate.yaw);
 
-            // Candy pink & gold frame
+            const gateModel = this.objModels && this.objModels.gerbang;
+            if (gateModel) {
+                const gm = Mat4.create();
+                Mat4.scale(gm, m, [1.03, 0.975, 1.0]);
+
+                const horrorLvl = this.currentHorrorLevel || 0;
+                const isLit = (id, fallbackIdx) => collectedKeyIds ? collectedKeyIds.has(id) : (keysCount >= fallbackIdx);
+                const ijoLit = isLit(1, 1);
+                const kuningLit = isLit(2, 2);
+                const merahLit = keysRequired === 2 ? (keysCount >= 2) : isLit(3, 3);
+                const cursedLit = keysRequired === 4 ? isLit(4, 4) : false;
+
+                const litGlow = (idx) => 0.92 + Math.sin(time * 4.2 + idx) * 0.25;
+                const panelOpen = Math.min(1.0, Math.max(0.0, gate.openProgress || 0));
+                const doorMat = Mat4.create();
+                Mat4.translate(doorMat, gm, [0, 2.473 * panelOpen, 0]);
+                Mat4.scale(doorMat, doorMat, [1.0, Math.max(0.01, 1.0 - panelOpen), 1.0]);
+
+                const archPinkTint = horrorLvl === 2
+                    ? [0.68, 0.20, 0.36, 1.0]
+                    : (horrorLvl === 1 ? [0.84, 0.36, 0.56, 1.0] : OBJ_MATERIAL_COLORS["pink.001"]);
+                const plinthTint = horrorLvl > 0
+                    ? [0.82, 0.74, 0.76, 1.0]
+                    : OBJ_MATERIAL_COLORS.putih;
+                const innerDoorTint = horrorLvl === 2
+                    ? [0.46, 0.10, 0.18, 1.0]
+                    : (horrorLvl === 1 ? [0.72, 0.28, 0.44, 1.0] : OBJ_MATERIAL_COLORS.pink);
+
+                const overrides = {
+                    putih: { tint: plinthTint, emissive: 0.08 },
+                    "pink.001": { tint: archPinkTint, emissive: 0.10 },
+                    pink: panelOpen >= 0.98
+                        ? { skip: true }
+                        : {
+                            matrix: doorMat,
+                            tint: innerDoorTint,
+                            emissive: gate.isUnlocked ? 0.42 : 0.12
+                        },
+                    ijo: {
+                        tint: ijoLit ? OBJ_MATERIAL_COLORS.ijo : [0.28, 0.40, 0.34, 1.0],
+                        emissive: ijoLit ? litGlow(0) : 0.08
+                    },
+                    kuning: {
+                        tint: kuningLit ? OBJ_MATERIAL_COLORS.kuning : [0.42, 0.36, 0.24, 1.0],
+                        emissive: kuningLit ? litGlow(1) : 0.08
+                    },
+                    merah: {
+                        tint: merahLit ? OBJ_MATERIAL_COLORS.merah : [0.40, 0.24, 0.28, 1.0],
+                        emissive: merahLit ? litGlow(2) : 0.08
+                    }
+                };
+
+                this.drawObjModel(gateModel, gm, overrides);
+
+                if (keysRequired === 4) {
+                    const merahGroup = gateModel.groups.find((g) => g.material === "merah");
+                    if (merahGroup) {
+                        const cursedM = Mat4.create();
+                        Mat4.translate(cursedM, gm, [0, -0.35, -0.02]);
+                        const cursedTint = cursedLit ? [1.0, 0.06, 0.14, 1.0] : [0.28, 0.06, 0.09, 1.0];
+                        const cursedGlow = cursedLit ? litGlow(3) : (0.18 + Math.sin(time * 5.0) * 0.08);
+                        this.drawMesh(merahGroup, this.textures.white, cursedM, cursedTint, cursedGlow);
+                    }
+                }
+                return;
+            }
+
+            // Procedural fallback gate frame
             const frameColor = [1.0, 0.72, 0.88, 1];
             const pL = Mat4.create();
             Mat4.translate(pL, m, [-1.6, 1.6, 0]);
@@ -2140,13 +2795,22 @@
             openCells.sort((a, b) => b.dist - a.dist);
 
             const exitCell = openCells[0];
+            let exitYaw = 0;
+            for (const [dr, dc] of DIR_DELTAS) {
+                const nr = exitCell.r + dr;
+                const nc = exitCell.c + dc;
+                if (this.grid[nr] && this.grid[nr][nc] === 0) {
+                    exitYaw = Math.atan2(-dc, -dr);
+                    break;
+                }
+            }
             this.exitGate = {
                 r: exitCell.r,
                 c: exitCell.c,
                 x: exitCell.c * this.tileSize + this.tileSize / 2,
                 y: 0,
                 z: exitCell.r * this.tileSize + this.tileSize / 2,
-                yaw: 0,
+                yaw: exitYaw,
                 openProgress: 0,
                 isUnlocked: false
             };
@@ -2281,7 +2945,7 @@
 
             this.prevR = this.r;
             this.prevC = this.c;
-            this.prevYaw = DIR_ANGLES[this.facing];
+            this.prevYaw = MONSTER_DIR_YAWS[this.facing];
 
             this.curX = this.c * maze.tileSize + maze.tileSize / 2;
             this.curY = 0;
@@ -2302,6 +2966,61 @@
             this.isAnimating = false;
             this.animProgress = 1.0;
             this.animDuration = diffConfig.patrolAnim;
+
+            this.isTurningToPlayer = false;
+            this.isTurningInPlace = false;
+            this.turnTargetYaw = this.curYaw;
+        }
+
+        normalizeAngle(a) {
+            while (a <= -Math.PI) a += Math.PI * 2;
+            while (a > Math.PI) a -= Math.PI * 2;
+            return a;
+        }
+
+        yawToCardinalDir(yaw) {
+            const fx = Math.sin(yaw);
+            const fz = Math.cos(yaw);
+            if (Math.abs(fz) >= Math.abs(fx)) {
+                return fz < 0 ? DIR_NORTH : DIR_SOUTH;
+            }
+            return fx > 0 ? DIR_EAST : DIR_WEST;
+        }
+
+        getYawToPoint(tx, tz) {
+            const dx = tx - this.curX;
+            const dz = tz - this.curZ;
+            if (Math.hypot(dx, dz) < 1e-4) return this.curYaw;
+            return Math.atan2(dx, dz);
+        }
+
+        isFacingPoint(tx, tz, maxAngleRad = 0.55) {
+            const dx = tx - this.curX;
+            const dz = tz - this.curZ;
+            if (Math.hypot(dx, dz) < 1e-4) return true;
+            const targetYaw = Math.atan2(dx, dz);
+            return Math.abs(this.normalizeAngle(targetYaw - this.curYaw)) <= maxAngleRad;
+        }
+
+        ensureTurnToPlayer(player) {
+            if (!player || this.isFacingPoint(player.curX, player.curZ, 0.50)) return;
+            this.isTurningToPlayer = true;
+            this.isTurningInPlace = false;
+        }
+
+        rotateTowardYaw(targetYaw, dt, turnRate = 9.5) {
+            const diff = this.normalizeAngle(targetYaw - this.curYaw);
+            const maxStep = turnRate * dt;
+            if (Math.abs(diff) <= maxStep || Math.abs(diff) <= 0.09) {
+                this.curYaw = targetYaw;
+                this.prevYaw = this.curYaw;
+                this.facing = this.yawToCardinalDir(this.curYaw);
+                return true;
+            }
+            this.curYaw += Math.sign(diff) * maxStep;
+            this.prevYaw = this.curYaw;
+            this.facing = this.yawToCardinalDir(this.curYaw);
+            return false;
         }
 
         update(dt, player) {
@@ -2326,16 +3045,21 @@
                 this.curX = startX + (targetX - startX) * ease;
                 this.curZ = startZ + (targetZ - startZ) * ease;
 
-                let angleDiff = DIR_ANGLES[this.facing] - this.prevYaw;
-                while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-                while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-                this.curYaw = this.prevYaw + angleDiff * ease;
+                if (this.isTurningToPlayer) {
+                    const liveYaw = this.getYawToPoint(player.curX, player.curZ);
+                    if (this.rotateTowardYaw(liveYaw, dt, 10.5)) {
+                        this.isTurningToPlayer = false;
+                    }
+                } else {
+                    const angleDiff = this.normalizeAngle(MONSTER_DIR_YAWS[this.facing] - this.prevYaw);
+                    this.curYaw = this.prevYaw + angleDiff * ease;
+                }
 
                 if (this.animProgress >= 1.0) {
                     this.isAnimating = false;
                     this.prevR = this.r;
                     this.prevC = this.c;
-                    this.prevYaw = DIR_ANGLES[this.facing];
+                    this.prevYaw = this.curYaw;
                 }
             }
 
@@ -2343,13 +3067,14 @@
             const distTiles = Math.hypot(player.r - this.r, player.c - this.c);
             const hasLOS = !isInvisible && distTiles < this.diffConfig.losRange && this.maze.hasLineOfSight(this.r, this.c, player.r, player.c);
             const canHear = !isInvisible && distTiles < 6.0 && player.isMoving;
+            const touchBehind = !isInvisible && this.hugCooldown <= 0 && distTiles <= 1.25;
             this.hasLOS = hasLOS;
 
             switch (this.state) {
                 case "DORMANT":
                     this.stateTimer -= dt;
-                    if (this.hugCooldown <= 0 && (this.stateTimer <= 0 || canHear || hasLOS)) {
-                        if (this.diffConfig.relentlessChase && !isInvisible) {
+                    if (this.hugCooldown <= 0 && (this.stateTimer <= 0 || canHear || hasLOS || touchBehind)) {
+                        if (hasLOS || touchBehind || (this.diffConfig.relentlessChase && !isInvisible)) {
                             this.triggerChase(player, distTiles);
                         } else {
                             this.state = "PATROL";
@@ -2358,7 +3083,7 @@
                     break;
 
                 case "PATROL":
-                    if (hasLOS || (this.diffConfig.relentlessChase && !isInvisible)) {
+                    if (hasLOS || touchBehind || (this.diffConfig.relentlessChase && !isInvisible)) {
                         this.triggerChase(player, distTiles);
                     } else if (canHear) {
                         this.state = "SUSPICIOUS";
@@ -2369,7 +3094,7 @@
                     break;
 
                 case "SUSPICIOUS":
-                    if (hasLOS || (this.diffConfig.relentlessChase && !isInvisible)) {
+                    if (hasLOS || touchBehind || (this.diffConfig.relentlessChase && !isInvisible)) {
                         this.triggerChase(player, distTiles);
                     } else if (this.currentPath.length === 0) {
                         this.state = "SEARCH";
@@ -2383,16 +3108,16 @@
                         this.stateTimer = 3.0;
                         this.currentPath = [];
                         this.lostSightTimer = 0;
+                        this.isTurningToPlayer = false;
                         break;
                     }
 
                     if (this.diffConfig.relentlessChase) {
-                        // In Very Hard, Berry relentlessly hunts player regardless of distance or line of sight
                         this.lostSightTimer = 0;
                         this.lastSeenR = player.r;
                         this.lastSeenC = player.c;
                         this.currentPath = this.maze.findPath(this.r, this.c, player.r, player.c);
-                    } else if (hasLOS) {
+                    } else if (hasLOS || touchBehind) {
                         this.lostSightTimer = 0;
                         this.lastSeenR = player.r;
                         this.lastSeenC = player.c;
@@ -2405,18 +3130,49 @@
                             this.stateTimer = 3.5;
                             this.currentPath = [];
                             this.lostSightTimer = 0;
+                            this.isTurningToPlayer = false;
                         }
+                    }
+
+                    // If player slipped close beside/behind Pinky, face player before lunging/catching
+                    if (!this.isAnimating && !this.isTurningToPlayer && distTiles <= 1.55 && !this.isFacingPoint(player.curX, player.curZ, 0.72)) {
+                        this.isTurningToPlayer = true;
+                        this.isTurningInPlace = false;
                     }
                     break;
 
                 case "SEARCH":
                     this.stateTimer -= dt;
-                    if (hasLOS || (this.diffConfig.relentlessChase && !isInvisible)) {
+                    if (hasLOS || touchBehind || (this.diffConfig.relentlessChase && !isInvisible)) {
                         this.triggerChase(player, distTiles);
                     } else if (this.stateTimer <= 0) {
                         this.state = "PATROL";
                     }
                     break;
+            }
+
+            // Turn to face player FIRST before moving/chasing
+            if (this.isTurningToPlayer) {
+                if (this.isAnimating) return;
+                const faceYaw = this.getYawToPoint(player.curX, player.curZ);
+                if (this.rotateTowardYaw(faceYaw, dt, 10.0)) {
+                    this.isTurningToPlayer = false;
+                    this.currentPath = this.maze.findPath(this.r, this.c, player.r, player.c);
+                    this.stepCooldown = 0;
+                } else {
+                    return;
+                }
+            }
+
+            // Finish in-place 180-degree path reversal before advancing into next tile
+            if (this.isTurningInPlace) {
+                if (this.isAnimating) return;
+                if (this.rotateTowardYaw(this.turnTargetYaw, dt, 10.0)) {
+                    this.isTurningInPlace = false;
+                    this.stepCooldown = 0;
+                } else {
+                    return;
+                }
             }
 
             this.stepCooldown -= dt;
@@ -2430,17 +3186,29 @@
 
         executeNextStep(player, distTiles) {
             if (this.currentPath.length > 0) {
-                const next = this.currentPath.shift();
+                const next = this.currentPath[0];
                 const nextR = next[0];
                 const nextC = next[1];
 
                 const dr = nextR - this.r;
                 const dc = nextC - this.c;
 
-                if (dr === -1) this.facing = DIR_NORTH;
-                else if (dr === 1) this.facing = DIR_SOUTH;
-                else if (dc === -1) this.facing = DIR_WEST;
-                else if (dc === 1) this.facing = DIR_EAST;
+                let nextFacing = this.facing;
+                if (dr === -1) nextFacing = DIR_NORTH;
+                else if (dr === 1) nextFacing = DIR_SOUTH;
+                else if (dc === -1) nextFacing = DIR_WEST;
+                else if (dc === 1) nextFacing = DIR_EAST;
+
+                // Never walk or lunge while still facing backwards: turn in place first if > ~100 deg
+                const targetYaw = MONSTER_DIR_YAWS[nextFacing];
+                if (Math.abs(this.normalizeAngle(targetYaw - this.curYaw)) > 1.75) {
+                    this.isTurningInPlace = true;
+                    this.turnTargetYaw = targetYaw;
+                    return;
+                }
+
+                this.currentPath.shift();
+                this.facing = nextFacing;
 
                 this.prevR = this.r;
                 this.prevC = this.c;
@@ -2459,7 +3227,8 @@
         }
 
         triggerChase(player, distTiles) {
-            if (this.state !== "CHASE" && this.roarCooldown <= 0) {
+            const wasChasing = this.state === "CHASE";
+            if (!wasChasing && this.roarCooldown <= 0) {
                 audio.playMonsterRoar(distTiles);
                 this.roarCooldown = 6.0;
             }
@@ -2467,6 +3236,17 @@
             this.lostSightTimer = 0;
             this.lastSeenR = player.r;
             this.lastSeenC = player.c;
+
+            if (!wasChasing) {
+                // Already facing player -> chase immediately; otherwise turn toward player first!
+                if (this.isFacingPoint(player.curX, player.curZ, 0.55)) {
+                    this.isTurningToPlayer = false;
+                    this.stepCooldown = Math.min(this.stepCooldown, 0.05);
+                } else {
+                    this.isTurningToPlayer = true;
+                    this.isTurningInPlace = false;
+                }
+            }
         }
 
         pickRandomPatrolPoint() {
@@ -2829,19 +3609,19 @@
             if (missionStep1 && missionStep2 && missionStep3) {
                 if (diffId === "easy") {
                     missionStep1.innerHTML = "<strong>Cari 2 Kunci Pelangi</strong>: Kunci Mint dan Madu di sudut labirin.";
-                    missionStep2.innerHTML = "<strong>Pelukan Hangat Berry</strong>: Jika tertangkap, Berry hanya memelukmu (tidak mati!).";
+                    missionStep2.innerHTML = "<strong>Pelukan Hangat Pinky</strong>: Jika tertangkap, Pinky hanya memelukmu (tidak mati!).";
                     missionStep3.innerHTML = "<strong>Buka Pintu Kejutan Pelangi</strong> setelah kedua kunci berhasil terkumpul!";
                 } else if (diffId === "hard") {
                     missionStep1.innerHTML = "<strong>Cari 3 Kunci Pelangi</strong> di koridor berdinding bercak darah yang mulai gelap.";
-                    missionStep2.innerHTML = "<strong>Berry Lebih Cepat &amp; Seram</strong>: Sudut peta tertutup bayangan gelap!";
+                    missionStep2.innerHTML = "<strong>Pinky Lebih Cepat &amp; Seram</strong>: Sudut peta tertutup bayangan gelap!";
                     missionStep3.innerHTML = "<strong>Buka Pintu Kejutan</strong> dengan ketiga kunci sebelum tertangkap!";
                 } else if (diffId === "veryhard") {
                     missionStep1.innerHTML = "<strong>Cari 3 + 1 Kunci Terkutuk</strong> di tengah kegelapan pekat &amp; bercak darah.";
-                    missionStep2.innerHTML = "<strong>Kejar Tanpa Henti &amp; Jumpscare Acak</strong>: Berry terus memburu &amp; jantung berpacu kencang!";
+                    missionStep2.innerHTML = "<strong>Kejar Tanpa Henti &amp; Jumpscare Acak</strong>: Pinky terus memburu &amp; jantung berpacu kencang!";
                     missionStep3.innerHTML = "<strong>Ambil Kunci Tambahan ke-4</strong> setelah 3 kunci didapat untuk kabur!";
                 } else {
                     missionStep1.innerHTML = "<strong>Cari 3 Kunci Pelangi</strong>: Kunci Mint, Madu, dan Stroberi di sudut labirin.";
-                    missionStep2.innerHTML = "<strong>Main Petak Umpet</strong>: Jangan sampai tertangkap pelukan Berry si Beruang Pink!";
+                    missionStep2.innerHTML = "<strong>Main Petak Umpet</strong>: Jangan sampai tertangkap pelukan Pinky si Beruang Pink!";
                     missionStep3.innerHTML = "<strong>Buka Pintu Kejutan Pelangi</strong> setelah ketiga kunci berhasil terkumpul!";
                 }
             }
@@ -2970,9 +3750,9 @@
             this.closeCheatModals();
 
             if (this.difficulty === "easy") {
-                this.showToast("🌸 Mode Easy: Kumpulkan 2 Kunci Pelangi! Berry hanya memeluk!");
+                this.showToast("🌸 Mode Easy: Kumpulkan 2 Kunci Pelangi! Pinky hanya memeluk!");
             } else if (this.difficulty === "hard") {
-                this.showToast("🩸 Mode Hard: Dinding berdarah & lorong gelap... Berry lebih cepat!");
+                this.showToast("🩸 Mode Hard: Dinding berdarah & lorong gelap... Pinky lebih cepat!");
             } else if (this.difficulty === "veryhard") {
                 this.showToast("💀 Mode Very Hard: Kegelapan pekat, kejar tanpa henti, & 3+1 Kunci Terkutuk!");
             } else {
@@ -3054,7 +3834,16 @@
                 audio.init();
                 audio.playButtonClick();
                 const muted = audio.toggleMute();
-                muteButton.textContent = muted ? "🔇 Suara OFF" : "🔊 Suara ON";
+                if (muteIconImg) {
+                    muteIconImg.src = muted
+                        ? "assets/ui/main-menu/tombol suara-nonactive.png"
+                        : "assets/ui/main-menu/tombol suara.png";
+                }
+                if (muteLabel) {
+                    muteLabel.textContent = muted ? "Suara OFF" : "Suara ON";
+                } else {
+                    muteButton.textContent = muted ? "🔇 Suara OFF" : "🔊 Suara ON";
+                }
                 muteButton.setAttribute("aria-pressed", muted ? "true" : "false");
             });
 
@@ -3078,7 +3867,7 @@
 
             howToPlayBtn.addEventListener("click", () => {
                 audio.playButtonClick();
-                alert("CARA BERMAIN PINKY BEAR MAZE:\n\n• W (atau Panah Atas) : Tekan sekali untuk maju 1 petak, tahan untuk maju terus\n• A (atau Panah Kiri) : Menoleh ke Kiri (90°)\n• D (atau Panah Kanan) : Menoleh ke Kanan (90°)\n• S (atau Panah Bawah) : Putar Balik ke Belakang (180°)\n• M : Buka / Tutup Peta Mini\n• F : Mode Layar Penuh (Fullscreen)\n\nTINGKAT KESULITAN:\n• Easy : Hanya butuh 2 kunci & Berry hanya memeluk (tidak mati)\n• Normal : 3 kunci, petak umpet klasik\n• Hard : Dinding bercak darah, agak gelap, Berry lebih cepat, peta bersudut gelap, audio seram\n• Very Hard : Sangat gelap, bingkai peta sangat gelap, Berry mengejar tanpa henti walau jauh, detak jantung selalu kencang, ada kunci tambahan ke-4 setelah 3 kunci, dan jumpscare acak!");
+                alert("CARA BERMAIN CARNIVAL MADNESS:\n\n• W (atau Panah Atas) : Tekan sekali untuk maju 1 petak, tahan untuk maju terus\n• A (atau Panah Kiri) : Menoleh ke Kiri (90°)\n• D (atau Panah Kanan) : Menoleh ke Kanan (90°)\n• S (atau Panah Bawah) : Putar Balik ke Belakang (180°)\n• M : Buka / Tutup Peta Mini\n• F : Mode Layar Penuh (Fullscreen)\n\nTINGKAT KESULITAN:\n• Easy : Hanya butuh 2 kunci & Pinky hanya memeluk (tidak mati)\n• Normal : 3 kunci, petak umpet klasik\n• Hard : Dinding bercak darah, agak gelap, Pinky lebih cepat, peta bersudut gelap, audio seram\n• Very Hard : Sangat gelap, bingkai peta sangat gelap, Pinky mengejar tanpa henti walau jauh, detak jantung selalu kencang, ada kunci tambahan ke-4 setelah 3 kunci, dan jumpscare acak!");
             });
 
             this.initCheatEvents();
@@ -3145,6 +3934,7 @@
 
             if (toggleCheatPassBtn && cheatPasswordInput) {
                 toggleCheatPassBtn.addEventListener("click", () => {
+                    audio.playButtonClick();
                     const isHidden = cheatPasswordInput.type === "password";
                     cheatPasswordInput.type = isHidden ? "text" : "password";
                     toggleCheatPassBtn.textContent = isHidden ? "🙈" : "👁️";
@@ -3427,8 +4217,8 @@
             monsterTicker.className = "monster-ticker";
             const isHorror = this.diffConfig.horrorLevel > 0;
             let statusStr = isHorror
-                ? "🕯️ BERRY TERDIAM DI BALIK KEGELAPAN LABIRIN..."
-                : "🐻 BERRY SI BERUANG PINK SEDANG TIDUR SIANG... ZZZ...";
+                ? "🕯️ PINKY TERDIAM DI BALIK KEGELAPAN LABIRIN..."
+                : "🐻 PINKY SI BERUANG PINK SEDANG TIDUR SIANG... ZZZ...";
             let pillText = isHorror ? "WASPADA" : "CERIA";
             let pillDanger = false;
             let distText = "JAUH";
@@ -3438,36 +4228,36 @@
             else if (distTiles < 13.0) distText = "SEDANG";
 
             if (cheatState.freezeBear) {
-                statusStr = "🧊 BERRY SEDANG DIBEKUKAN (CHEAT AKTIF)";
+                statusStr = "🧊 PINKY SEDANG DIBEKUKAN (CHEAT AKTIF)";
             } else if (this.monster.hugCooldown > 0 && this.monster.state === "DORMANT") {
-                statusStr = "💖 BERRY SENANG MEMELUKMU HANGAT! AYO LANJUT CARI KUNCI!";
+                statusStr = "💖 PINKY SENANG MEMELUKMU HANGAT! AYO LANJUT CARI KUNCI!";
                 pillText = "DIPELUK!";
             } else {
                 switch (this.monster.state) {
                     case "DORMANT":
                         statusStr = isHorror
-                            ? "🩸 BERRY MULAI TERBANGUN DI LORONG BERDARAH..."
-                            : "🐻 BERRY MASIH MENGUAP & BERSIAP MAIN PETAK UMPET...";
+                            ? "🩸 PINKY MULAI TERBANGUN DI LORONG BERDARAH..."
+                            : "🐻 PINKY MASIH MENGUAP & BERSIAP MAIN PETAK UMPET...";
                         break;
                     case "PATROL":
                         if (distTiles < 7) {
                             monsterTicker.classList.add("approaching");
                             statusStr = isHorror
-                                ? "👣 TERDENGAR LANGKAH BERAT BERRY MENDEKAT DI KEGELAPAN!"
-                                : "🐾 TERDENGAR LANGKAH LUCU BERRY MENDEKAT! AYO SEMBUNYI!";
+                                ? "👣 TERDENGAR LANGKAH BERAT PINKY MENDEKAT DI KEGELAPAN!"
+                                : "🐾 TERDENGAR LANGKAH LUCU PINKY MENDEKAT! AYO SEMBUNYI!";
                             pillText = "HATI-HATI";
                             pillDanger = true;
                         } else {
                             statusStr = isHorror
-                                ? "🩸 SUARA NAPAS BERRY TERDENGAR DARI LORONG JAUH..."
-                                : "🎈 BERRY SEDANG JALAN-JALAN MENCARI TEMAN BERMAIN...";
+                                ? "🩸 SUARA NAPAS PINKY TERDENGAR DARI LORONG JAUH..."
+                                : "🎈 PINKY SEDANG JALAN-JALAN MENCARI TEMAN BERMAIN...";
                         }
                         break;
                     case "SUSPICIOUS":
                         monsterTicker.classList.add("searching");
                         statusStr = isHorror
-                            ? "👁️ BERRY MENDENGAR LANGKAHMU DI BALIK DINDING BERDARAH!"
-                            : "👂 BERRY MENDENGAR LANGKAHMU! \"EIT, SIAPA DI SANA YA?\"";
+                            ? "👁️ PINKY MENDENGAR LANGKAHMU DI BALIK DINDING BERDARAH!"
+                            : "👂 PINKY MENDENGAR LANGKAHMU! \"EIT, SIAPA DI SANA YA?\"";
                         pillText = "TERDENGAR!";
                         pillDanger = true;
                         break;
@@ -3475,26 +4265,26 @@
                         monsterTicker.classList.add("chasing");
                         if (this.diffConfig.relentlessChase) {
                             statusStr = this.bonusKeySpawned
-                                ? "💀 BERRY TERUS MEMBURUMU TANPA HENTI! CARI KUNCI TERKUTUK KE-4!!"
-                                : "💀 BERRY TERUS MEMBURUMU WALAU DARI JAUH! JANGAN BERHENTI LARI!!";
+                                ? "💀 PINKY TERUS MEMBURUMU TANPA HENTI! CARI KUNCI TERKUTUK KE-4!!"
+                                : "💀 PINKY TERUS MEMBURUMU WALAU DARI JAUH! JANGAN BERHENTI LARI!!";
                         } else if (!this.monster.hasLOS && this.monster.lostSightTimer > 0.1) {
                             const rem = Math.max(0, 3.0 - this.monster.lostSightTimer).toFixed(1);
                             statusStr = isHorror
-                                ? `🫥 BERRY KEHILANGAN JEJAKMU... TETAP SEMBUNYI (${rem}d)!`
-                                : `👀 BERRY TAK MELIHATMU! BERTAHAN SEMBUNYI (${rem}d)...`;
+                                ? `🫥 PINKY KEHILANGAN JEJAKMU... TETAP SEMBUNYI (${rem}d)!`
+                                : `👀 PINKY TAK MELIHATMU! BERTAHAN SEMBUNYI (${rem}d)...`;
                         } else {
                             statusStr = isHorror
-                                ? "😱 BERRY MELIHATMU! LARI SEKARANG!!"
-                                : "🤗 BERRY MELIHATMU! \"SINIII MAU PELUK!\" · AYO LARI CEPAT!!";
+                                ? "😱 PINKY MELIHATMU! LARI SEKARANG!!"
+                                : "🤗 PINKY MELIHATMU! \"SINIII MAU PELUK!\" · AYO LARI CEPAT!!";
                         }
-                        pillText = "DIKEJAR BERRY!";
+                        pillText = "DIKEJAR PINKY!";
                         pillDanger = true;
                         break;
                     case "SEARCH":
                         monsterTicker.classList.add("searching");
                         statusStr = isHorror
-                            ? "🕯️ BERRY MENGENDUS DI KEGELAPAN MENCARIMU..."
-                            : "🦋 BERRY BINGUNG MENCARIMU... \"KAMU NGUMPET DI MANA YA?\"";
+                            ? "🕯️ PINKY MENGENDUS DI KEGELAPAN MENCARIMU..."
+                            : "🦋 PINKY BINGUNG MENCARIMU... \"KAMU NGUMPET DI MANA YA?\"";
                         break;
                 }
             }
@@ -3622,7 +4412,7 @@
                 }
             }
 
-            // Draw Berry the Pink Bear on radar if within range
+            // Draw Pinky the Pink Bear on radar if within range
             if (this.monster) {
                 const mdr = this.monster.r - centerR;
                 const mdc = this.monster.c - centerC;
@@ -3800,7 +4590,7 @@
             this.monster.lostSightTimer = 0;
             this.monster.hasLOS = false;
             audio.playWarmHug();
-            this.showToast("🤗 Pelukan Hangat Berry! Di mode Easy kamu tidak mati — ayo lari lagi!");
+            this.showToast("🤗 Pelukan Hangat Pinky! Di mode Easy kamu tidak mati — ayo lari lagi!");
         }
 
         triggerGameOver() {
@@ -3809,8 +4599,8 @@
             audio.playJumpscare();
             if (gameOverDesc) {
                 gameOverDesc.textContent = this.diffConfig.horrorLevel > 0
-                    ? "Berry menangkapmu di dalam kegelapan lorong berdarah! Jangan menyerah, coba lagi!"
-                    : "Hihi! Berry si Beruang Pink berhasil menemukanmu dan memberimu pelukan hangat yang super gemas! Yuk coba lagi!";
+                    ? "Pinky menangkapmu di dalam kegelapan lorong berdarah! Jangan menyerah, coba lagi!"
+                    : "Hihi! Pinky si Beruang Pink berhasil menemukanmu dan memberimu pelukan hangat yang super gemas! Yuk coba lagi!";
             }
             goKeysFound.textContent = `${this.keysCollected} / ${this.getRequiredKeysCount()}`;
             goSurvivalTime.textContent = this.formatTime(this.survivalSeconds);
@@ -3829,7 +4619,7 @@
             }
             if (victoryDesc) {
                 victoryDesc.textContent = req === 2
-                    ? "Hebat sekali! Kedua Kunci Pelangi berhasil membuka Pintu Kejutan. Berry bertepuk tangan gembira untukmu!"
+                    ? "Hebat sekali! Kedua Kunci Pelangi berhasil membuka Pintu Kejutan. Pinky bertepuk tangan gembira untukmu!"
                     : (req === 4
                         ? "Luar biasa! Kamu berhasil menaklukkan mode Very Hard dan kabur dengan 3 Kunci Pelangi + 1 Kunci Terkutuk!"
                         : "Hebat sekali! Ketiga Kunci Pelangi berhasil membuka Pintu Kejutan. Kamu berhasil selamat keluar dari labirin!");
@@ -3898,12 +4688,22 @@
                             interactionPrompt.classList.remove("visible");
                         }
 
-                        // Bear hug check
-                        if (!cheatState.godMode && this.monster.r === this.player.r && this.monster.c === this.player.c) {
-                            if (this.diffConfig.lethalHug) {
-                                this.triggerGameOver();
-                            } else {
-                                this.triggerEasyHug();
+                        // Bear hug check: only catch player when Pinky is actually facing them (never while turned backwards)
+                        const distBearWorld = Math.hypot(this.monster.curX - this.player.curX, this.monster.curZ - this.player.curZ);
+                        const sameTile = this.monster.r === this.player.r && this.monster.c === this.player.c;
+                        const nearToCatch = (sameTile && distBearWorld < this.maze.tileSize * 0.78) || distBearWorld < this.maze.tileSize * 0.44;
+                        if (!cheatState.godMode && nearToCatch && this.monster.hugCooldown <= 0) {
+                            const bearFacingPlayer = !this.monster.isTurningToPlayer &&
+                                !this.monster.isTurningInPlace &&
+                                this.monster.isFacingPoint(this.player.curX, this.player.curZ, Math.PI * 0.42);
+                            if (bearFacingPlayer) {
+                                if (this.diffConfig.lethalHug) {
+                                    this.triggerGameOver();
+                                } else {
+                                    this.triggerEasyHug();
+                                }
+                            } else if (!cheatState.invisible && !cheatState.freezeBear) {
+                                this.monster.ensureTurnToPlayer(this.player);
                             }
                         }
 
@@ -3955,18 +4755,24 @@
                         const wallTex = this.difficulty === "veryhard"
                             ? this.renderer.textures.wallVeryHard
                             : (this.difficulty === "hard" ? this.renderer.textures.wallHard : this.renderer.textures.wall);
-                        const floorTex = this.diffConfig.horrorLevel > 0 ? this.renderer.textures.floorHorror : this.renderer.textures.floor;
-                        const ceilTex = this.diffConfig.horrorLevel > 0 ? this.renderer.textures.ceilingHorror : this.renderer.textures.ceiling;
+                        const floorTex = this.difficulty === "veryhard"
+                            ? this.renderer.textures.floorVeryHard
+                            : (this.difficulty === "hard" ? this.renderer.textures.floorHard : this.renderer.textures.floor);
+                        const ceilTex = this.difficulty === "veryhard"
+                            ? this.renderer.textures.ceilingVeryHard
+                            : (this.difficulty === "hard" ? this.renderer.textures.ceilingHard : this.renderer.textures.ceiling);
 
                         this.renderer.drawMesh(this.renderer.wallMesh, wallTex, identityMat);
                         this.renderer.drawMesh(this.renderer.floorMesh, floorTex, identityMat);
                         this.renderer.drawMesh(this.renderer.ceilMesh, ceilTex, identityMat);
 
+                        const collectedKeyIds = new Set();
                         this.maze.keys.forEach(k => {
-                            if (!k.collected) this.renderer.drawKey(k, timeSec);
+                            if (k.collected) collectedKeyIds.add(k.id);
+                            else this.renderer.drawKey(k, timeSec);
                         });
 
-                        this.renderer.drawExitGate(this.maze.exitGate, timeSec, this.keysCollected, this.getRequiredKeysCount());
+                        this.renderer.drawExitGate(this.maze.exitGate, timeSec, this.keysCollected, this.getRequiredKeysCount(), collectedKeyIds);
 
                         if (this.monster) {
                             this.renderer.drawMonster(this.monster, timeSec, this.diffConfig);
